@@ -1,0 +1,164 @@
+import { Alert, Anchor, Button, Container, Group, Stack, Text, Title } from '@mantine/core';
+import { useState } from 'react';
+import { Link, useFetcher } from 'react-router';
+import { z } from 'zod';
+
+import { requireOwner } from '../../src/auth.server.ts';
+import { config } from '../../src/config.server.ts';
+import { AnswerForm, LineForm, Refused, answerGap, clearAnswer, editLine, readDay, sendDay } from '../../src/days.ts';
+import { db } from '../../src/db.server.ts';
+import { formatDate, isWorkDate } from '../../src/time.ts';
+import { timesheet } from '../../src/timesheet.server.ts';
+import { TimesheetError } from '../../src/timesheet/types.ts';
+import { AnswerSheet, type Target } from '../components/AnswerSheet.tsx';
+import { LineList } from '../components/LineList.tsx';
+import { Timeline } from '../components/Timeline.tsx';
+import type { Route } from './+types/day';
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  await requireOwner(request);
+  const day = isWorkDate(params.date) ? readDay(db, params.date) : null;
+  if (!day) throw new Response('No such day', { status: 404 });
+  return { day, timezone: config.timezone, timesheetUrl: timesheet.dayUrl(day.workDate) };
+}
+
+export interface Result {
+  error: string | null;
+}
+
+export async function action({ request, params }: Route.ActionArgs): Promise<Result> {
+  await requireOwner(request);
+  const { date } = params;
+  if (!isWorkDate(date)) throw new Response('No such day', { status: 404 });
+  const form = Object.fromEntries(await request.formData());
+  try {
+    switch (form.intent) {
+      case 'answer':
+        answerGap(db, date, AnswerForm.parse(form));
+        break;
+      case 'clear':
+        clearAnswer(db, date, z.coerce.number().int().parse(form.start));
+        break;
+      case 'line':
+        editLine(db, date, LineForm.parse(form));
+        break;
+      case 'send':
+        await sendDay(db, timesheet, date);
+        break;
+      default:
+        throw new Response('Unknown action', { status: 400 });
+    }
+    return { error: null };
+  } catch (error) {
+    if (error instanceof Refused) return { error: error.message };
+    if (error instanceof z.ZodError) return { error: z.prettifyError(error) };
+    if (error instanceof TimesheetError) {
+      console.error(error);
+      return { error: error.message };
+    }
+    throw error;
+  }
+}
+
+export const meta = ({ params }: Route.MetaArgs) => [{ title: `${params.date} · Daybook` }];
+
+export default function Day({ loaderData }: Route.ComponentProps) {
+  // Keyed, so nothing half-typed follows you to another day.
+  return <DayPage key={loaderData.day.workDate} {...loaderData} />;
+}
+
+function DayPage({ day, timezone, timesheetUrl }: Route.ComponentProps['loaderData']) {
+  const [target, setTarget] = useState<Target | null>(null);
+  const send = useFetcher<Result>();
+  const gaps = day.timeline?.marks.filter(m => m.kind === 'gap').length ?? 0;
+  const total = day.lines.reduce((sum, l) => sum + l.hours, 0);
+  const unsent = day.lines.filter(l => !l.sent).reduce((sum, l) => sum + l.hours, 0);
+
+  return (
+    <Container size="lg" className="page">
+      <Group justify="space-between" wrap="nowrap" component="header">
+        <div>
+          <Title order={1} size="h2">
+            {formatDate(day.workDate)}
+          </Title>
+          <Text c="dimmed">{day.workDate}</Text>
+        </div>
+        <Group component="nav" gap="xs" wrap="nowrap" aria-label="Days">
+          <DayLink date={day.previous} label="Earlier day" arrow="←" />
+          <DayLink date={day.next} label="Later day" arrow="→" />
+        </Group>
+      </Group>
+      <Text my="sm" fw={600}>
+        {total} h{gaps > 0 && `, ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill`}
+      </Text>
+      {day.warnings.length > 0 && (
+        <Alert color="yellow" mb="md" title="Some of this day couldn't be read">
+          {day.warnings.map(w => (
+            <div key={w}>{w}</div>
+          ))}
+        </Alert>
+      )}
+      <div className="columns">
+        <section aria-label="Timeline">
+          {day.timeline ? (
+            <Timeline
+              timeline={day.timeline}
+              timezone={timezone}
+              onPick={mark => {
+                const answer = day.answers.find(a => a.start === mark.start && mark.kind === 'answer') ?? null;
+                setTarget({ start: mark.start, end: mark.end!, answer });
+              }}
+            />
+          ) : (
+            <Text>Nothing was recorded this day.</Text>
+          )}
+        </section>
+        <section aria-label="Hours">
+          <LineList lines={day.lines} timesheetUrl={timesheetUrl} />
+          <Stack gap="xs" mt="md" align="flex-start">
+            {unsent > 0 && (
+              <send.Form method="post">
+                <Button type="submit" name="intent" value="send" size="md" loading={send.state !== 'idle'}>
+                  Send {unsent} h to LibreHours
+                </Button>
+              </send.Form>
+            )}
+            {send.data?.error && (
+              <Alert color="red" role="alert">
+                {send.data.error}
+              </Alert>
+            )}
+            <Text size="sm" c="dimmed">
+              Hours arrive as drafts.{' '}
+              <Anchor href={timesheetUrl} inherit>
+                Submit them in LibreHours
+              </Anchor>
+            </Text>
+          </Stack>
+        </section>
+      </div>
+      <AnswerSheet
+        target={target}
+        dayJobs={day.lines.map(l => l.job)}
+        workDate={day.workDate}
+        timezone={timezone}
+        onClose={() => setTarget(null)}
+      />
+    </Container>
+  );
+}
+
+function DayLink({ date, label, arrow }: { date: string | null; label: string; arrow: string }) {
+  if (!date) {
+    return (
+      <Button variant="default" disabled aria-label={label}>
+        {arrow}
+      </Button>
+    );
+  }
+  return (
+    <Button variant="default" component={Link} to={`/day/${date}`} aria-label={label}>
+      {arrow}
+    </Button>
+  );
+}

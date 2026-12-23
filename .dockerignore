@@ -1,0 +1,8 @@
+.git
+node_modules
+build
+.react-router
+data
+test-results
+.env
+.env.*

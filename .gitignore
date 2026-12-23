@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+build/
+.react-router/
+*.tsbuildinfo
+data/
+*.log
+test-results/
+playwright-report/

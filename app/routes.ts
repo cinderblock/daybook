@@ -1,0 +1,13 @@
+import { type RouteConfig, index, route } from '@react-router/dev/routes';
+
+export default [
+  index('routes/home.tsx'),
+  route('day/:date', 'routes/day.tsx'),
+  route('day/:date/jobs', 'routes/day.jobs.ts'),
+  route('signin', 'routes/signin.tsx'),
+  route('setup', 'routes/setup.tsx'),
+  route('api/auth/*', 'routes/api.auth.ts'),
+  route('api/ingest/:date', 'routes/api.ingest.ts'),
+  route('health', 'routes/health.ts'),
+  route('manifest.webmanifest', 'routes/manifest.ts'),
+] satisfies RouteConfig;

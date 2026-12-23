@@ -1,0 +1,58 @@
+import { expect, test } from 'bun:test';
+
+import { MINUTE } from './time.ts';
+import { type SpanIn, buildTimeline } from './timeline.ts';
+
+const T = Date.UTC(2026, 0, 13, 20);
+const span = (kind: SpanIn['kind'], from: number, to: number, label: string, job: string | null = null): SpanIn => ({
+  kind,
+  start: T + from * MINUTE,
+  end: T + to * MINUTE,
+  label,
+  job,
+  workplace: label === 'Office',
+});
+const mins = (t: number | null) => (t === null ? null : (t - T) / MINUTE);
+
+test('silence at a workplace is a gap; silence at home is not', () => {
+  const t = buildTimeline(
+    [
+      span('place', -300, 0, 'Home'),
+      span('place', 0, 120, 'Office'),
+      span('activity', 20, 60, 'assembly', 'Acme:Widget'),
+    ],
+    [],
+  )!;
+  const gaps = t.marks.filter(m => m.kind === 'gap').map(m => [mins(m.start), mins(m.end)]);
+  expect(gaps).toEqual([
+    [0, 20],
+    [60, 120],
+  ]);
+  expect(t.marks.find(m => m.kind === 'work')!.text).toBe('Widget: assembly');
+});
+
+test('a short silence is not a gap', () => {
+  const t = buildTimeline(
+    [span('place', 0, 60, 'Office'), span('activity', 0, 30, 'a', 'J'), span('activity', 39, 60, 'b', 'J')],
+    [],
+  )!;
+  expect(t.marks.some(m => m.kind === 'gap')).toBe(false);
+});
+
+test('an answer fills its gap, as work or not', () => {
+  const office = [span('place', 0, 60, 'Office')];
+  const gap = { start: T, end: T + 60 * MINUTE, note: 'bench' };
+  const work = buildTimeline(office, [{ ...gap, job: 'Acme:Widget' }])!;
+  expect(work.marks.map(m => [m.kind, m.text])).toContainEqual(['answer', 'Widget: bench']);
+  expect(work.segments.map(s => s.state)).toEqual(['none', 'work', 'none']);
+  expect(buildTimeline(office, [{ ...gap, job: null }])!.segments[1]!.state).toBe('personal');
+});
+
+test('work wins a minute it shares with something personal', () => {
+  const t = buildTimeline([span('activity', 0, 30, 'x', null), span('activity', 10, 20, 'y', 'J')], [])!;
+  expect(t.segments.map(s => s.state)).toEqual(['none', 'personal', 'work', 'personal', 'none']);
+});
+
+test('nothing recorded draws nothing', () => {
+  expect(buildTimeline([span('place', 0, 60, 'Home')], [])).toBeNull();
+});
