@@ -23,12 +23,21 @@ asks once after 45 quiet minutes at a workplace, and when something planned is u
 than 20 minutes old. On an iPhone this needs Daybook on the Home Screen. The push keys are made on first use and kept in
 the database.
 
+## Food
+
+The day page keeps what you ate, with calories. What you eat most is one tap. A publisher can send `meals` from receipts
+with the day, each with a `key`: it arrives once, and one you remove stays removed. Food never goes to LibreHours.
+
 ## Claude (optional)
 
 With `ANTHROPIC_API_KEY` set, a box on the day page and `/now` takes plain words, such as "lunch till 1:30, then fixed
 the printer", and proposes blocks of time. Nothing is saved until you add a block. Claude is sent the words, that day's
-timeline (labels, jobs, and place names), and your job names. It never sees coordinates. Without a key this is
-hidden, and everything else works.
+timeline (labels, jobs, and place names), and your job names. It never sees coordinates.
+
+It also estimates calories from words or a photo. The browser shrinks the photo first, which drops where it was taken, and
+Daybook doesn't keep it.
+
+Without a key these are hidden, and everything else works. Anthropic keeps what it's sent for 30 days.
 
 ## Run it
 
@@ -60,6 +69,7 @@ headless Chromium, with stand-ins for LibreHours and Claude).
 - `src/checkin.ts`: saying what you're doing now.
 - `src/assistant/`: the `Assistant` interface and its one backend, Claude.
 - `src/fill.ts`: turning words into blocks of time.
+- `src/meals.ts`: food.
 - `src/timesheet/`: the `Timesheet` interface and its one backend, LibreHours' agent API.
 - `src/auth.server.ts`: passkeys only. A new one needs a live setup link or a session.
 

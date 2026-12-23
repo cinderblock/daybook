@@ -2,7 +2,9 @@ import { and, asc, desc, eq, gt, isNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { type Db, schema } from './db/index.ts';
+import { MealIn, receiveMeals } from './meals.ts';
 import { workDateOf } from './time.ts';
+import { Refused } from './refused.ts';
 import { type Timeline, buildTimeline } from './timeline.ts';
 import type { Timesheet } from './timesheet/types.ts';
 
@@ -40,6 +42,8 @@ export const Evidence = z.object({
     )
     .max(100)
     .refine(l => new Set(l.map(x => x.job)).size === l.length, 'one line per job'),
+  /** From receipts. Each is taken in once, and one that was removed stays removed. */
+  meals: z.array(MealIn).max(50).default([]),
   warnings: z.array(z.string().max(500)).max(50).default([]),
   /** For a day still under way: everything up to here is in `spans`. Nudges need it. */
   coveredTo: instant.nullable().default(null),
@@ -65,6 +69,7 @@ export function publishDay(db: Db, workDate: string, evidence: Evidence, timezon
         .values(evidence.spans.map(({ start, end, ...s }) => ({ workDate, startAt: start, endAt: end, ...s })))
         .run();
     }
+    receiveMeals(tx as unknown as Db, workDate, evidence.meals, timezone);
     const untouched = and(eq(line.workDate, workDate), isNull(line.sentAt), eq(line.edited, false));
     const wanted = new Map(evidence.lines.map(l => [l.job, l]));
     for (const old of tx.select().from(line).where(untouched).all()) {
@@ -175,9 +180,6 @@ export function readDay(db: Db, workDate: string): DayView | null {
     lines,
   };
 }
-
-/** Something the person asked for that can't be done, in words for them. */
-export class Refused extends Error {}
 
 const sentAlready = () => new Refused('That job is already in LibreHours for this day. Change it there.');
 export const isSent = (db: Db, workDate: string, job: string | null) =>

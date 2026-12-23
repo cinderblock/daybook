@@ -18,7 +18,22 @@ export interface FillReply {
   question: string | null;
 }
 
+export interface MealRequest {
+  words: string;
+  /** A JPEG, as base64. */
+  photo: string | null;
+}
+
+export interface MealReply {
+  name: string;
+  items: { name: string; calories: number }[];
+  /** Local HH:MM, if they said when. */
+  time: string | null;
+  question: string | null;
+}
+
 export interface Assistant {
+  meal(request: MealRequest): Promise<MealReply>;
   fill(request: FillRequest): Promise<FillReply>;
 }
 

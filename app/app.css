@@ -276,6 +276,35 @@
   border-top: 1px solid var(--line);
 }
 
+/* Food */
+.food {
+  max-width: 560px;
+}
+.field .clock {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.clock [role='spinbutton'] {
+  padding: 4px;
+  border-radius: 4px;
+  outline: none;
+}
+.clock [role='spinbutton'][data-focused] {
+  background: color-mix(in srgb, var(--work) 25%, var(--page));
+}
+.photo {
+  align-self: flex-start;
+  max-width: 100%;
+  max-height: 200px;
+  border-radius: 8px;
+}
+
 /* Saying what happened */
 .fill {
   max-width: 560px;
@@ -284,4 +313,19 @@
   font-weight: 400;
   color: var(--muted);
   font-size: 14px;
+}
+/* A file picker needs its own button. It looks like the ones beside it. */
+.choose {
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--mantine-color-default);
+  color: inherit;
+  font: 600 14px var(--mantine-font-family);
+  cursor: pointer;
+}
+.choose[data-focus-visible] {
+  outline: 2px solid var(--work);
+  outline-offset: 2px;
 }

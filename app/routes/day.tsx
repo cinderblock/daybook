@@ -6,13 +6,16 @@ import { z } from 'zod';
 import { assistant } from '../../src/assistant.server.ts';
 import { requireOwner } from '../../src/auth.server.ts';
 import { config } from '../../src/config.server.ts';
-import { AnswerForm, LineForm, Refused, answerGap, clearAnswer, editLine, readDay, sendDay } from '../../src/days.ts';
+import { AnswerForm, LineForm, answerGap, clearAnswer, editLine, readDay, sendDay } from '../../src/days.ts';
 import { db } from '../../src/db.server.ts';
-import { formatDate, isWorkDate } from '../../src/time.ts';
+import { readMeals, usualMeals } from '../../src/meals.ts';
+import { Refused } from '../../src/refused.ts';
+import { clock24, formatDate, isWorkDate, workDateOf } from '../../src/time.ts';
 import { timesheet } from '../../src/timesheet.server.ts';
 import { TimesheetError } from '../../src/timesheet/types.ts';
 import { AnswerSheet, type Target } from '../components/AnswerSheet.tsx';
 import { FillBox } from '../components/FillBox.tsx';
+import { Food } from '../components/Food.tsx';
 import { LineList } from '../components/LineList.tsx';
 import { Timeline } from '../components/Timeline.tsx';
 import type { Route } from './+types/day';
@@ -21,8 +24,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   await requireOwner(request);
   const day = isWorkDate(params.date) ? readDay(db, params.date) : null;
   if (!day) throw new Response('No such day', { status: 404 });
+  const now = Date.now();
   return {
     day,
+    meals: readMeals(db, day.workDate, config.timezone),
+    usual: usualMeals(db, now),
+    /** Null on any day but today. */
+    clock: workDateOf(now, config.timezone) === day.workDate ? clock24(now, config.timezone) : null,
     timezone: config.timezone,
     timesheetUrl: timesheet.dayUrl(day.workDate),
     hasAssistant: assistant !== null,
@@ -74,7 +82,15 @@ export default function Day({ loaderData }: Route.ComponentProps) {
   return <DayPage key={loaderData.day.workDate} {...loaderData} />;
 }
 
-function DayPage({ day, timezone, timesheetUrl, hasAssistant }: Route.ComponentProps['loaderData']) {
+function DayPage({
+  day,
+  meals,
+  usual,
+  clock,
+  timezone,
+  timesheetUrl,
+  hasAssistant,
+}: Route.ComponentProps['loaderData']) {
   const [target, setTarget] = useState<Target | null>(null);
   const send = useFetcher<Result>();
   const gaps = day.timeline?.marks.filter(m => m.kind === 'gap').length ?? 0;
@@ -109,6 +125,14 @@ function DayPage({ day, timezone, timesheetUrl, hasAssistant }: Route.ComponentP
         </Alert>
       )}
       {hasAssistant && <FillBox workDate={day.workDate} timezone={timezone} />}
+      <Food
+        workDate={day.workDate}
+        meals={meals}
+        usual={usual}
+        clock={clock}
+        timezone={timezone}
+        hasAssistant={hasAssistant}
+      />
       <div className="columns">
         <section aria-label="Timeline">
           {day.timeline ? (

@@ -15,6 +15,13 @@
       "when": 1798064738808,
       "tag": "0001_past_sumo",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798066000857,
+      "tag": "0002_square_nekra",
+      "breakpoints": true
     }
   ]
 }

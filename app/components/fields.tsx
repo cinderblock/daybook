@@ -1,4 +1,16 @@
-import { Button, Group, Input, Label, NumberField, TextArea, TextField } from 'react-aria-components';
+import { parseTime } from '@internationalized/date';
+import {
+  Button,
+  DateInput,
+  DateSegment,
+  Group,
+  Input,
+  Label,
+  NumberField,
+  TextArea,
+  TextField,
+  TimeField,
+} from 'react-aria-components';
 
 /** Hours in quarter steps. */
 export function HoursField({
@@ -27,6 +39,37 @@ export function HoursField({
         <Button slot="increment">+</Button>
       </Group>
     </NumberField>
+  );
+}
+
+/** Kilocalories, which can be left empty. */
+export function CaloriesField({ value, onChange }: { value: number | null; onChange: (kcal: number | null) => void }) {
+  return (
+    <NumberField
+      className="field"
+      value={value ?? NaN}
+      minValue={0}
+      maxValue={10_000}
+      step={1}
+      onChange={v => onChange(Number.isNaN(v) ? null : v)}
+    >
+      <Label>Calories</Label>
+      <Input />
+    </NumberField>
+  );
+}
+
+/** A time of day, as 24-hour "HH:MM". */
+export function ClockField({ value, onChange }: { value: string; onChange: (hhmm: string) => void }) {
+  return (
+    <TimeField
+      className="field"
+      value={value ? parseTime(value) : null}
+      onChange={t => onChange(t ? t.toString().slice(0, 5) : '')}
+    >
+      <Label>Time</Label>
+      <DateInput className="clock">{segment => <DateSegment segment={segment} />}</DateInput>
+    </TimeField>
   );
 }
 

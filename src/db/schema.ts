@@ -146,6 +146,23 @@ export const answer = sqliteTable(
   t => [uniqueIndex('answer_gap').on(t.workDate, t.startAt)],
 );
 
+export const meal = sqliteTable(
+  'meal',
+  {
+    id: text('id').primaryKey(),
+    workDate: text('work_date').notNull(),
+    at: at('at').notNull(),
+    name: text('name').notNull(),
+    items: text('items', { mode: 'json' }).$type<{ name: string; calories: number | null }[]>().notNull(),
+    /** The whole meal. Null: not known yet. */
+    calories: integer('calories'),
+    /** Which receipt it came from. Null: entered here. */
+    key: text('key').unique(),
+    deletedAt: at('deleted_at'),
+  },
+  t => [index('meal_day').on(t.workDate)],
+);
+
 // ---- Nudges ----
 
 /** A browser that shows notifications. */

@@ -43,9 +43,11 @@ export function clock24(at: number, timezone: string): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+export const isClock = (value: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
 /** The moment a work day's clock shows "HH:MM". Before 6 AM is the next calendar date. Null: not a time. */
 export function atClock(workDate: string, hhmm: string, timezone: string): number | null {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) return null;
+  if (!isClock(hhmm)) return null;
   const date = Number(hhmm.slice(0, 2)) < DAY_START_HOUR ? addDays(workDate, 1) : workDate;
   return toZoned(parseDateTime(`${date}T${hhmm}`), timezone)
     .toDate()

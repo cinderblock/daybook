@@ -2,8 +2,9 @@ import { and, eq, gt, lt } from 'drizzle-orm';
 
 import { type Assistant, AssistantError } from './assistant/types.ts';
 import { type CheckIn, recentJobs, saveBlock } from './checkin.ts';
-import { Refused, readDay } from './days.ts';
+import { readDay } from './days.ts';
 import { type Db, schema } from './db/index.ts';
+import { Refused } from './refused.ts';
 import { MINUTE, atClock, clock24, formatRange, workDateOf } from './time.ts';
 
 const { answer, day, span } = schema;

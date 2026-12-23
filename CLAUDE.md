@@ -6,6 +6,6 @@
   details live with the deployment, not here.
 - Never send test hours to the real LibreHours. Tests use `src/testing/fake-librehours.ts`.
 - Daybook only adds drafts. It never submits a day or changes a line that's already in LibreHours.
-- No location or personal activity goes to LibreHours: only job, hours, and note.
+- No location, food, or personal activity goes to LibreHours: only job, hours, and note.
 - `public/sw.js` must not cache pages, for the same reason.
 - After changing `src/db/schema.ts`, run `bun run db:generate` and commit the migration.

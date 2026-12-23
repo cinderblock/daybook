@@ -146,6 +146,58 @@ test('filling a day in from plain words', async ({ page, request }) => {
   await expect(page.getByRole('alert')).toContainText('Claude refused the request');
 });
 
+test('food by hand, by photo, by receipt, and the usual', async ({ page, request }) => {
+  await signIn(page);
+  await page.goto('/now');
+  await page.getByRole('button', { name: 'Not work' }).click();
+  await page.getByRole('link', { name: 'Today' }).click();
+  const food = page.getByRole('region', { name: /^Food/ });
+  const sheet = page.getByRole('dialog');
+
+  await food.getByRole('button', { name: 'Add food' }).click();
+  await sheet.getByLabel('What was it?').fill('Bagel');
+  await sheet.getByLabel('Calories', { exact: true }).fill('300');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(food.getByRole('heading')).toHaveText('Food, 300 kcal');
+
+  // Tapping the usual adds it at once.
+  await food.getByRole('button', { name: 'Bagel', exact: true }).click();
+  await expect(food.getByRole('heading')).toHaveText('Food, 600 kcal');
+
+  const items = [
+    { name: 'Burrito bowl', calories: 700 },
+    { name: 'Soda', calories: 150 },
+  ];
+  const reply = { name: 'Burrito bowl and a soda', items, time: '12:30', question: null };
+  await request.post(`${claudeUrl}/next`, { data: { reply } });
+  await food.getByRole('button', { name: 'Add food' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.getByRole('button', { name: 'Add a photo' }).click();
+  await (await chooser).setFiles('public/icons/icon-512.png');
+  await expect(sheet.getByRole('img')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Estimate calories' }).click();
+  await expect(sheet.getByLabel('Calories', { exact: true })).toHaveValue('850');
+  await page.screenshot({ path: 'test-results/food-sheet.png' });
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(food.getByRole('heading')).toHaveText('Food, 1,450 kcal');
+  await expect(food.getByText('12:30 PM')).toBeVisible();
+
+  await food.getByRole('button', { name: 'Edit Burrito bowl and a soda' }).click();
+  await sheet.getByRole('button', { name: 'Remove' }).click();
+  await expect(food.getByRole('heading')).toHaveText('Food, 600 kcal');
+
+  // A receipt that came with a day, still without calories.
+  const day = '2026-01-15';
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['food'])}` };
+  const meals = [{ key: 'r1', at: `${day}T12:10:00-08:00`, name: 'Example Grill', items: [{ name: 'Burger' }] }];
+  const sent = await request.put(`/api/ingest/${day}`, { data: { spans: [], lines: [], meals }, headers });
+  expect(sent.status()).toBe(200);
+  await page.goto(`/day/${day}`);
+  await expect(food.getByText('No calories yet')).toBeVisible();
+  await food.getByRole('button', { name: 'Edit Example Grill' }).click();
+  await expect(sheet.getByLabel('What was it?')).toHaveValue('Example Grill: Burger');
+});
+
 test('without a Claude key, its help is hidden and the rest works', async ({ page }) => {
   await signIn(page, keylessEnv);
   await page.goto(`${keylessEnv.PUBLIC_BASE_URL}/now`);
@@ -155,6 +207,9 @@ test('without a Claude key, its help is hidden and the rest works', async ({ pag
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page.getByText('Not work', { exact: true }).last()).toBeVisible();
   await expect(page.getByLabel('Say what happened')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add food' }).click();
+  await expect(page.getByLabel('Calories', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Estimate calories' })).toHaveCount(0);
 });
 
 test('checking in for a while, then finishing early', async ({ page }) => {
