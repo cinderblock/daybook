@@ -22,7 +22,7 @@ export function Sorting({ workDate, items, auto }: { workDate: string; items: So
         Activity so far
       </Title>
       <Text size="sm" c="dimmed">
-        For today's timeline and nudges. Hours come once the day is reviewed.
+        For today's timeline and nudges. This doesn't add hours.
       </Text>
       <ul className="lines">
         {items.map(i => (
@@ -66,7 +66,7 @@ export function Sorting({ workDate, items, auto }: { workDate: string; items: So
           onChange={next => void flip.submit({ intent: 'auto', on: String(next) }, { method: 'post', action })}
         >
           <i aria-hidden />
-          Sort new activity through the day
+          Sort new activity automatically
         </Switch>
       </Stack>
       <Drawer

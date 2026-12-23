@@ -31,15 +31,17 @@ with the day, each with a `key`: it arrives once, and one you remove stays remov
 ## Claude (optional)
 
 With `ANTHROPIC_API_KEY` set, a box on the day page and `/now` takes plain words, such as "lunch till 1:30, then fixed
-the printer", and proposes blocks of time. Nothing is saved until you add a block. Claude is sent the words, that day's
-timeline (labels, jobs, and place names), and your job names. It never sees coordinates.
+the printer", and proposes blocks of time. Nothing is saved until you add a block. Claude is sent the words, the date and
+time, your job names, and that day's timeline: times, activity names, jobs, place names, and notes you've filled in. It
+never sees coordinates.
 
-It also estimates calories from words or a photo. The browser shrinks the photo first, which drops where it was taken, and
-Daybook doesn't keep it.
+It also estimates calories from words, a photo, or both, and is sent only those. The browser redraws the photo smaller
+first, which drops where it was taken, and Daybook doesn't keep it.
 
-While a day is under way, it can sort activity into jobs, so the timeline and nudges name them. That happens when you tap
-the button, or by itself if you switch that on: at most every half hour, and only when there's something new. It's sent
-the activity's names, how long each took, your job names, and how activity was sorted in the last two weeks.
+While a day is under way, it can sort activity into jobs, so the timeline and nudges name them. This never adds hours. It
+happens when you tap the button, or by itself if you switch that on: at most every 30 minutes, and only when something
+new has run for 10 minutes. Claude is sent the names of unsorted activity, how long each took, your job names, and up to
+200 examples of how activity was sorted in the last two weeks.
 
 Without a key these are hidden, and everything else works. Anthropic keeps what it's sent for 30 days.
 

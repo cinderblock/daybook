@@ -74,7 +74,7 @@ export function Food({ workDate, meals, usual, clock, timezone, hasAssistant }: 
               void quick.submit({ intent: 'save', meal }, { method: 'post', action });
             }}
           >
-            {u.name}
+            + {u.name}
           </Button>
         ))}
       </Group>
@@ -88,7 +88,7 @@ export function Food({ workDate, meals, usual, clock, timezone, hasAssistant }: 
         onClose={() => setDraft(null)}
         position="bottom"
         size="auto"
-        title={draft?.id ? 'Change food' : 'Add food'}
+        title={draft?.id ? 'Edit food' : 'Add food'}
         closeButtonProps={{ 'aria-label': 'Close' }}
         classNames={{ content: 'sheet' }}
       >
@@ -129,6 +129,8 @@ function FoodForm({
   useEffect(() => {
     if (!estimate || estimate.items.length === 0) return;
     setName(estimate.name);
+    // From a photo alone, there were no words yet.
+    setWords(w => (w.trim() ? w : estimate.name));
     setItems(estimate.items);
     setCalories(total(estimate.items));
     if (estimate.time) setTime(estimate.time);
@@ -180,7 +182,7 @@ function FoodForm({
               acceptedFileTypes={['image/jpeg', 'image/png', 'image/webp']}
               onSelect={files => void choose(files?.[0])}
             >
-              <AriaButton className="choose">{photo ? 'Change photo' : 'Add a photo'}</AriaButton>
+              <AriaButton className="choose">{photo ? 'Change photo' : 'Add photo'}</AriaButton>
             </FileTrigger>
             <Button variant="default" loading={asking} disabled={!words.trim() && !photo} onClick={askForEstimate}>
               Estimate calories
@@ -192,7 +194,7 @@ function FoodForm({
               {ask.data.error}
             </Alert>
           )}
-          {!asking && estimate?.question && <Alert title={estimate.question}>Say it above, and estimate again.</Alert>}
+          {!asking && estimate?.question && <Alert title={estimate.question}>Add that above and estimate again.</Alert>}
         </>
       )}
       {items.length > 0 && (

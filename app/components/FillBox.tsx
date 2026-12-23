@@ -31,7 +31,7 @@ export function FillBox({ workDate, timezone }: { workDate: string; timezone: st
           loading={busy}
           onClick={() => ask.submit({ intent: 'ask', words }, { method: 'post', action })}
         >
-          Work it out
+          Suggest blocks
         </Button>
       </Group>
       <div aria-live="polite">
@@ -44,10 +44,15 @@ export function FillBox({ workDate, timezone }: { workDate: string; timezone: st
           <>
             {proposal.question && (
               <Alert mb="sm" title={proposal.question}>
-                Add it to what you wrote, and try again.
+                Add that above and try again.
               </Alert>
             )}
-            {proposal.blocks.length === 0 && !proposal.question && <Text>Nothing to add came out of that.</Text>}
+            {proposal.blocks.length === 0 && !proposal.question && <Text>No blocks to add.</Text>}
+            {proposal.blocks.length > 0 && (
+              <Text size="sm" c="dimmed">
+                Suggested, not saved yet
+              </Text>
+            )}
             <ul className="lines">
               {proposal.blocks.map(b => (
                 <Block key={`${proposal.id}-${b.start}`} block={b} action={action} timezone={timezone} />

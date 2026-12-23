@@ -129,7 +129,7 @@ test('filling a day in from plain words', async ({ page, request }) => {
   };
   await request.post(`${claudeUrl}/next`, { data: { reply } });
   await page.getByLabel('Say what happened').fill('fixed the printer until 10, lunch at 11:40');
-  await page.getByRole('button', { name: 'Work it out' }).click();
+  await page.getByRole('button', { name: 'Suggest blocks' }).click();
   await expect(page.getByText('Fixed the printer', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/fill.png', fullPage: true });
   await page.getByRole('button', { name: 'Add 9:00–10:00 AM' }).click();
@@ -139,10 +139,10 @@ test('filling a day in from plain words', async ({ page, request }) => {
   await expect(page.getByRole('button', { name: 'Added' })).toHaveCount(2);
 
   await request.post(`${claudeUrl}/next`, { data: { reply: { blocks: [], question: 'Which job was that?' } } });
-  await page.getByRole('button', { name: 'Work it out' }).click();
+  await page.getByRole('button', { name: 'Suggest blocks' }).click();
   await expect(page.getByText('Which job was that?')).toBeVisible();
   await request.post(`${claudeUrl}/next`, { data: { status: 400 } });
-  await page.getByRole('button', { name: 'Work it out' }).click();
+  await page.getByRole('button', { name: 'Suggest blocks' }).click();
   await expect(page.getByRole('alert')).toContainText('Claude refused the request');
 });
 
@@ -161,7 +161,7 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   await expect(food.getByRole('heading')).toHaveText('Food, 300 kcal');
 
   // Tapping the usual adds it at once.
-  await food.getByRole('button', { name: 'Bagel', exact: true }).click();
+  await food.getByRole('button', { name: '+ Bagel' }).click();
   await expect(food.getByRole('heading')).toHaveText('Food, 600 kcal');
 
   const items = [
@@ -172,11 +172,12 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   await request.post(`${claudeUrl}/next`, { data: { reply } });
   await food.getByRole('button', { name: 'Add food' }).click();
   const chooser = page.waitForEvent('filechooser');
-  await sheet.getByRole('button', { name: 'Add a photo' }).click();
+  await sheet.getByRole('button', { name: 'Add photo' }).click();
   await (await chooser).setFiles('public/icons/icon-512.png');
   await expect(sheet.getByRole('img', { name: 'What you ate' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Estimate calories' }).click();
   await expect(sheet.getByLabel('Calories', { exact: true })).toHaveValue('850');
+  await expect(sheet.getByLabel('What was it?')).toHaveValue('Burrito bowl and a soda');
   await page.screenshot({ path: 'test-results/food-sheet.png' });
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(food.getByRole('heading')).toHaveText('Food, 1,450 kcal');
@@ -223,7 +224,9 @@ test('sorting live activity into jobs', async ({ page, request }) => {
   await sorting.getByRole('button', { name: 'Choose guitar' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Not work' }).click();
   await expect(sorting.getByText('Not work')).toBeVisible();
-  await sorting.getByText('Sort new activity through the day').click();
+  const saved = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/sort'));
+  await sorting.getByText('Sort new activity automatically').click();
+  await saved;
   await page.reload();
   await expect(sorting.getByRole('switch')).toBeChecked();
 });
