@@ -4,7 +4,7 @@ import { useFetcher } from 'react-router';
 
 import type { LineView } from '../../src/days.ts';
 import type { Result } from '../routes/day.tsx';
-import { JobName } from './AnswerSheet.tsx';
+import { JobName } from './JobPicker.tsx';
 import { HoursField, NoteField } from './fields.tsx';
 
 export function LineList({ lines, timesheetUrl }: { lines: LineView[]; timesheetUrl: string }) {

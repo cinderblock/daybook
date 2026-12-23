@@ -5,9 +5,10 @@ import { type CheckIn, recentJobs, saveBlock } from './checkin.ts';
 import { readDay } from './days.ts';
 import { type Db, schema } from './db/index.ts';
 import { Refused } from './refused.ts';
+import { readSorting } from './sorting.ts';
 import { MINUTE, atClock, clock24, formatRange, workDateOf } from './time.ts';
 
-const { answer, day, span } = schema;
+const { answer, span } = schema;
 
 /** Filling a day in from plain words: the assistant proposes blocks, and each one is added by hand. */
 
@@ -86,14 +87,16 @@ function knownLines(db: Db, workDate: string, timezone: string): string[] {
 
 /** How much of a block has computer activity that the day's hours count, or will once it's reviewed. */
 function recordedMinutes(db: Db, workDate: string, block: { start: number; end: number }): number {
-  const live = !!db.select().from(day).where(eq(day.workDate, workDate)).get()?.coveredTo;
+  // Live activity hasn't been judged, so all of it may count, except what was sorted as not work.
+  const live = readSorting(db, workDate);
+  const personal = new Set(live?.filter(s => s.kind === 'personal').map(s => s.label));
   const spans = db
     .select()
     .from(span)
     .where(and(eq(span.workDate, workDate), eq(span.kind, 'activity')))
     .orderBy(span.startAt)
     .all()
-    .filter(s => live || s.job);
+    .filter(s => s.job || (live && !personal.has(s.label)));
   let total = 0;
   let from = block.start;
   for (const s of spans) {

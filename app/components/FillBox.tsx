@@ -6,7 +6,7 @@ import { useFetcher } from 'react-router';
 import type { Proposal } from '../../src/fill.ts';
 import { formatRange } from '../../src/time.ts';
 import type { FillResult } from '../routes/day.fill.ts';
-import { JobName } from './AnswerSheet.tsx';
+import { JobName } from './JobPicker.tsx';
 
 /** Say what happened in plain words, then add the blocks that came out right. */
 export function FillBox({ workDate, timezone }: { workDate: string; timezone: string }) {

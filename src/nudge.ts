@@ -33,7 +33,8 @@ export function quietSince({ spans, answers, coveredTo, now }: Moment): number |
 }
 
 export type Nudge =
-  { kind: 'quiet'; about: number } | { kind: 'plan'; about: number; job: string | null; note: string };
+  | { kind: 'quiet'; about: number; /** What came before it. */ job: string | null }
+  | { kind: 'plan'; about: number; job: string | null; note: string };
 
 export function nudgeDue(moment: Moment, sent: { kind: Nudge['kind']; about: number; at: number }[]): Nudge | null {
   const { now, answers, spans, coveredTo } = moment;
@@ -50,5 +51,7 @@ export function nudgeDue(moment: Moment, sent: { kind: Nudge['kind']; about: num
   const since = quietSince(moment);
   if (since === null || coveredTo! - since < QUIET) return null;
   // One nudge per quiet stretch, even if a later report moves its start a little.
-  return sent.some(n => n.at > since) ? null : { kind: 'quiet', about: since };
+  if (sent.some(n => n.at > since)) return null;
+  const last = later.filter(s => s.end <= since).sort((a, b) => b.end - a.end)[0];
+  return { kind: 'quiet', about: since, job: last?.job ?? null };
 }

@@ -17,7 +17,7 @@ export function Timeline({
 }: {
   timeline: Data;
   timezone: string;
-  /** Nothing has been matched to jobs yet, so only answers are known to be work. */
+  /** The day hasn't been reviewed, so what isn't matched to a job may still be work. */
   live: boolean;
   onPick: (mark: Mark) => void;
 }) {
@@ -35,7 +35,7 @@ export function Timeline({
           <i className="gap" /> Gap
         </li>
         <li>
-          <i className="personal" /> {live ? 'Not sorted yet' : 'Not work'}
+          <i className="personal" /> {live ? 'Not work, or not sorted' : 'Not work'}
         </li>
         <li>
           <i className="travel" /> Traveling

@@ -41,13 +41,13 @@ test('45 quiet minutes at work earn one nudge', async () => {
   report('10:40');
   expect(await nudge('10:44')).toBeNull();
   report('10:50');
-  expect(await nudge('10:50')).toEqual({ kind: 'quiet', about: at('10:00') });
+  expect(await nudge('10:50')).toEqual({ kind: 'quiet', about: at('10:00'), job: null });
   expect(inbox).toEqual([{ title: 'Quiet since 10:00 AM', body: 'What are you up to?', url: '/now' }]);
   report('11:30');
   expect(await nudge('11:30')).toBeNull();
   // Working again, then quiet again.
   report('12:30', '11:40');
-  expect(await nudge('12:30')).toEqual({ kind: 'quiet', about: at('11:40') });
+  expect(await nudge('12:30')).toEqual({ kind: 'quiet', about: at('11:40'), job: null });
 });
 
 test('no nudge away from work, or when reports have stopped', async () => {

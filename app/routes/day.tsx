@@ -10,6 +10,7 @@ import { AnswerForm, LineForm, answerGap, clearAnswer, editLine, readDay, sendDa
 import { db } from '../../src/db.server.ts';
 import { readMeals, usualMeals } from '../../src/meals.ts';
 import { Refused } from '../../src/refused.ts';
+import { readSorting, sortsByItself } from '../../src/sorting.ts';
 import { clock24, formatDate, isWorkDate, workDateOf } from '../../src/time.ts';
 import { timesheet } from '../../src/timesheet.server.ts';
 import { TimesheetError } from '../../src/timesheet/types.ts';
@@ -17,6 +18,7 @@ import { AnswerSheet, type Target } from '../components/AnswerSheet.tsx';
 import { FillBox } from '../components/FillBox.tsx';
 import { Food } from '../components/Food.tsx';
 import { LineList } from '../components/LineList.tsx';
+import { Sorting } from '../components/Sorting.tsx';
 import { Timeline } from '../components/Timeline.tsx';
 import type { Route } from './+types/day';
 
@@ -34,6 +36,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     timezone: config.timezone,
     timesheetUrl: timesheet.dayUrl(day.workDate),
     hasAssistant: assistant !== null,
+    sorting: assistant && readSorting(db, day.workDate),
+    autoSort: sortsByItself(db),
   };
 }
 
@@ -90,6 +94,8 @@ function DayPage({
   timezone,
   timesheetUrl,
   hasAssistant,
+  sorting,
+  autoSort,
 }: Route.ComponentProps['loaderData']) {
   const [target, setTarget] = useState<Target | null>(null);
   const send = useFetcher<Result>();
@@ -171,6 +177,7 @@ function DayPage({
               </Anchor>
             </Text>
           </Stack>
+          {sorting && sorting.length > 0 && <Sorting workDate={day.workDate} items={sorting} auto={autoSort} />}
         </section>
       </div>
       <AnswerSheet

@@ -174,7 +174,7 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   const chooser = page.waitForEvent('filechooser');
   await sheet.getByRole('button', { name: 'Add a photo' }).click();
   await (await chooser).setFiles('public/icons/icon-512.png');
-  await expect(sheet.getByRole('img')).toBeVisible();
+  await expect(sheet.getByRole('img', { name: 'What you ate' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Estimate calories' }).click();
   await expect(sheet.getByLabel('Calories', { exact: true })).toHaveValue('850');
   await page.screenshot({ path: 'test-results/food-sheet.png' });
@@ -196,6 +196,36 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   await expect(food.getByText('No calories yet')).toBeVisible();
   await food.getByRole('button', { name: 'Edit Example Grill' }).click();
   await expect(sheet.getByLabel('What was it?')).toHaveValue('Example Grill: Burger');
+});
+
+test('sorting live activity into jobs', async ({ page, request }) => {
+  const day = '2026-01-16';
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['live'])}` };
+  const spans = [
+    { kind: 'activity', start: `${day}T09:00:00-08:00`, end: `${day}T10:00:00-08:00`, label: 'widget-fw' },
+    { kind: 'activity', start: `${day}T10:00:00-08:00`, end: `${day}T10:30:00-08:00`, label: 'guitar' },
+  ];
+  const data = { spans, lines: [], coveredTo: `${day}T10:40:00-08:00` };
+  expect((await request.put(`/api/ingest/${day}`, { data, headers })).status()).toBe(200);
+  await signIn(page);
+  await page.goto(`/day/${day}`);
+  const sorting = page.getByRole('region', { name: 'Activity so far' });
+  await expect(sorting.getByText('Not sorted yet')).toHaveCount(2);
+  const activities = [
+    { number: 1, kind: 'work', job: 1 },
+    { number: 2, kind: 'unsure', job: null },
+  ];
+  await request.post(`${claudeUrl}/next`, { data: { reply: { activities } } });
+  await sorting.getByRole('button', { name: 'Sort into jobs' }).click();
+  await expect(page.getByText('Widget: widget-fw')).toBeVisible();
+  await expect(sorting.getByText('Not sure')).toBeVisible();
+  await page.screenshot({ path: 'test-results/sorting.png', fullPage: true });
+  await sorting.getByRole('button', { name: 'Choose guitar' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Not work' }).click();
+  await expect(sorting.getByText('Not work')).toBeVisible();
+  await sorting.getByText('Sort new activity through the day').click();
+  await page.reload();
+  await expect(sorting.getByRole('switch')).toBeChecked();
 });
 
 test('without a Claude key, its help is hidden and the rest works', async ({ page }) => {

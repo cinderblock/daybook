@@ -32,7 +32,17 @@ export interface MealReply {
   question: string | null;
 }
 
+export interface SortRequest {
+  activities: { label: string; minutes: number }[];
+  jobs: string[];
+  /** How others were sorted lately, newest first. A null job wasn't work. */
+  examples: { label: string; job: string | null }[];
+}
+
+export type SortReply = { label: string; kind: 'work' | 'personal' | 'unsure'; job: string | null }[];
+
 export interface Assistant {
+  sort(request: SortRequest): Promise<SortReply>;
   meal(request: MealRequest): Promise<MealReply>;
   fill(request: FillRequest): Promise<FillReply>;
 }

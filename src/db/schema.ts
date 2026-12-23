@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const at = (name: string) => integer(name, { mode: 'timestamp_ms' });
 const flag = (name: string) => integer(name, { mode: 'boolean' });
@@ -144,6 +144,18 @@ export const answer = sqliteTable(
     planned: flag('planned').notNull().default(false),
   },
   t => [uniqueIndex('answer_gap').on(t.workDate, t.startAt)],
+);
+
+/** What a live day's activities are probably for, by label, because the activity itself keeps being replaced. */
+export const sorting = sqliteTable(
+  'sorting',
+  {
+    workDate: text('work_date').notNull(),
+    label: text('label').notNull(),
+    kind: text('kind', { enum: ['work', 'personal', 'unsure'] }).notNull(),
+    job: text('job'),
+  },
+  t => [primaryKey({ columns: [t.workDate, t.label] })],
 );
 
 export const meal = sqliteTable(

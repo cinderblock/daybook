@@ -4,6 +4,7 @@ import { answerGap, clearAnswer, isSent } from './days.ts';
 import { type Db, schema } from './db/index.ts';
 import { type Moment, quietSince } from './nudge.ts';
 import { Refused } from './refused.ts';
+import { withJobs } from './sorting.ts';
 import { MINUTE, workDateOf } from './time.ts';
 import { MIN_GAP, quarterHours } from './timeline.ts';
 
@@ -28,7 +29,7 @@ export function momentAt(db: Db, now: number, timezone: string): Moment {
     end: s.endAt.getTime(),
   });
   return {
-    spans: db.select().from(span).where(eq(span.workDate, workDate)).all().map(timed),
+    spans: withJobs(db, workDate, db.select().from(span).where(eq(span.workDate, workDate)).all().map(timed)),
     answers: db.select().from(answer).where(eq(answer.workDate, workDate)).all().map(timed),
     coveredTo: db.select().from(day).where(eq(day.workDate, workDate)).get()?.coveredTo?.getTime() ?? null,
     now,
@@ -81,6 +82,12 @@ function endAnswer(db: Db, which: SQL | undefined, at: number): void {
     .set({ endAt: new Date(at), planned: false, hours: old.job ? quarterHours(length) : 0 })
     .where(eq(answer.id, old.id))
     .run();
+}
+
+/** Jobs to offer first: today's, the latest first, then others used lately. */
+export function likelyJobs(db: Db, { spans, answers, now }: Moment): string[] {
+  const today = [...spans, ...answers].filter(s => s.start <= now).sort((a, b) => b.end - a.end);
+  return [...new Set([...today.flatMap(s => s.job ?? []), ...recentJobs(db)])].slice(0, RECENT_JOBS);
 }
 
 /** Jobs used lately, the latest answer first. */

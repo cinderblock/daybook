@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { type Db, schema } from './db/index.ts';
 import { MealIn, receiveMeals } from './meals.ts';
+import { withJobs } from './sorting.ts';
 import { workDateOf } from './time.ts';
 import { Refused } from './refused.ts';
 import { type Timeline, buildTimeline } from './timeline.ts';
@@ -173,7 +174,11 @@ export function readDay(db: Db, workDate: string): DayView | null {
     warnings: row.warnings,
     live: row.coveredTo !== null,
     timeline: buildTimeline(
-      spans.map(s => ({ ...s, start: s.startAt.getTime(), end: s.endAt.getTime() })),
+      (row.coveredTo ? withJobs(db, workDate, spans) : spans).map(s => ({
+        ...s,
+        start: s.startAt.getTime(),
+        end: s.endAt.getTime(),
+      })),
       answers,
     ),
     answers,

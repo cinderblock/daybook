@@ -7,6 +7,7 @@ export default [
   route('day/:date/jobs', 'routes/day.jobs.ts'),
   route('day/:date/fill', 'routes/day.fill.ts'),
   route('day/:date/food', 'routes/day.food.ts'),
+  route('day/:date/sort', 'routes/day.sort.ts'),
   route('signin', 'routes/signin.tsx'),
   route('setup', 'routes/setup.tsx'),
   route('api/auth/*', 'routes/api.auth.ts'),

@@ -3,10 +3,14 @@ import { resolve, sep } from 'node:path';
 
 import { createRequestHandler } from 'react-router';
 
+import { assistant } from './src/assistant.server.ts';
 import { config } from './src/config.server.ts';
 import { db } from './src/db.server.ts';
+import { everyMinute } from './src/every-minute.ts';
 import { startNudges } from './src/nudger.ts';
 import { webPush } from './src/push.ts';
+import { runAutoSort } from './src/sorting.ts';
+import { timesheet } from './src/timesheet.server.ts';
 
 const CLIENT = resolve('build/client');
 // @ts-ignore Only there after a build.
@@ -49,4 +53,8 @@ const server = Bun.serve({
   },
 });
 startNudges(db, webPush(db, config.publicBaseUrl), config.timezone);
+if (assistant) {
+  const helper = assistant;
+  everyMinute('Sorting activity', () => runAutoSort(db, helper, timesheet, Date.now(), config.timezone));
+}
 console.log(`Daybook on port ${server.port}, for ${config.publicBaseUrl}`);

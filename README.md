@@ -37,6 +37,10 @@ timeline (labels, jobs, and place names), and your job names. It never sees coor
 It also estimates calories from words or a photo. The browser shrinks the photo first, which drops where it was taken, and
 Daybook doesn't keep it.
 
+While a day is under way, it can sort activity into jobs, so the timeline and nudges name them. That happens when you tap
+the button, or by itself if you switch that on: at most every half hour, and only when there's something new. It's sent
+the activity's names, how long each took, your job names, and how activity was sorted in the last two weeks.
+
 Without a key these are hidden, and everything else works. Anthropic keeps what it's sent for 30 days.
 
 ## Run it
@@ -70,6 +74,7 @@ headless Chromium, with stand-ins for LibreHours and Claude).
 - `src/assistant/`: the `Assistant` interface and its one backend, Claude.
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
+- `src/sorting.ts`: which job live activity is probably for.
 - `src/timesheet/`: the `Timesheet` interface and its one backend, LibreHours' agent API.
 - `src/auth.server.ts`: passkeys only. A new one needs a live setup link or a session.
 

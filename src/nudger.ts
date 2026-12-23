@@ -2,6 +2,7 @@ import { gt } from 'drizzle-orm';
 
 import { momentAt } from './checkin.ts';
 import { type Db, schema } from './db/index.ts';
+import { everyMinute } from './every-minute.ts';
 import { type Nudge, nudgeDue } from './nudge.ts';
 import { type Message, type Sender, notify } from './push.ts';
 import { MINUTE, formatTime } from './time.ts';
@@ -11,8 +12,11 @@ const DAY = 24 * 60 * MINUTE;
 
 export function wording(n: Nudge, timezone: string): Message {
   const at = formatTime(n.about, timezone);
-  if (n.kind === 'quiet') return { title: `Quiet since ${at}`, body: 'What are you up to?', url: '/now' };
-  const what = n.note || n.job?.slice(n.job.lastIndexOf(':') + 1) || 'Your break';
+  const job = n.job?.slice(n.job.lastIndexOf(':') + 1);
+  if (n.kind === 'quiet') {
+    return { title: `Quiet since ${at}`, body: job ? `Still on ${job}?` : 'What are you up to?', url: '/now' };
+  }
+  const what = n.note || job || 'Your break';
   return { title: `${what}: until ${at}`, body: "Time's up. Still at it?", url: '/now' };
 }
 
@@ -36,17 +40,5 @@ export async function runNudges(db: Db, send: Sender, now: number, timezone: str
   return due;
 }
 
-export function startNudges(db: Db, send: Sender, timezone: string): void {
-  let running = false;
-  setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
-      await runNudges(db, send, Date.now(), timezone);
-    } catch (error) {
-      console.error('Checking for nudges failed:', error);
-    } finally {
-      running = false;
-    }
-  }, MINUTE);
-}
+export const startNudges = (db: Db, send: Sender, timezone: string): void =>
+  everyMinute('Checking for nudges', () => runNudges(db, send, Date.now(), timezone));
