@@ -35,6 +35,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: daybook:test
+      - name: Start it, and make a setup link and a token
+        run: |
+          docker run -d --name daybook -p 4180:4180 \
+            -e PUBLIC_BASE_URL=https://daybook.example.com -e TIMEZONE=America/Los_Angeles \
+            -e LIBREHOURS_URL=https://librehours.example.com -e LIBREHOURS_TOKEN=test \
+            -e AUTH_SECRET=not-a-secret-000000000000000000000000 daybook:test
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:4180/health
+          curl -fsS -o /dev/null http://localhost:4180/signin
+          docker exec daybook bun src/cli/setup-link.ts | grep -q '^https://daybook.example.com/setup#bfs_'
+          docker exec daybook bun src/cli/ingest-token.ts test | grep -q '^bfi_'
+      - if: failure()
+        run: docker logs daybook
       - id: push
         uses: docker/build-push-action@v7
         with:
