@@ -259,3 +259,19 @@
   outline: 2px solid var(--work);
   outline-offset: 2px;
 }
+
+/* Checking in */
+.answers {
+  display: grid;
+  gap: 8px;
+}
+.answers .job {
+  overflow: hidden;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+}
+.nudges {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}

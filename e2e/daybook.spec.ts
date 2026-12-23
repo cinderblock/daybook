@@ -103,6 +103,26 @@ test('from a setup link to hours in LibreHours', async ({ page, request }) => {
   await expect(page.getByRole('alert')).toContainText('used or has expired');
 });
 
+test('checking in for a while, then finishing early', async ({ page }) => {
+  await withPasskeys(page);
+  await page.goto(cli('setup-link'));
+  await page.getByRole('button', { name: 'Create passkey' }).click();
+  await page.getByRole('link', { name: 'Check in' }).click();
+  await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
+  await page.getByText('2 h', { exact: true }).click();
+  await page.getByLabel('Note').fill('Soldering');
+  await page.getByRole('button', { name: 'Widget' }).click();
+  await expect(page.getByRole('status')).toContainText('Widget');
+  await page.reload();
+  await expect(page.getByText('Soldering')).toBeVisible();
+  await page.screenshot({ path: 'test-results/now.png', fullPage: true });
+  await page.getByRole('button', { name: 'Done now' }).click();
+  await expect(page.getByText('Soldering')).toBeHidden();
+  await page.getByRole('button', { name: 'Not work' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('status')).toBeHidden();
+});
+
 test('it can be installed, and says when it is offline', async ({ page, context, request }) => {
   const manifest = await (await request.get('/manifest.webmanifest')).json();
   for (const icon of manifest.icons) expect((await request.get(icon.src)).status()).toBe(200);

@@ -41,6 +41,8 @@ export const Evidence = z.object({
     .max(100)
     .refine(l => new Set(l.map(x => x.job)).size === l.length, 'one line per job'),
   warnings: z.array(z.string().max(500)).max(50).default([]),
+  /** For a day still under way: everything up to here is in `spans`. Nudges need it. */
+  coveredTo: instant.nullable().default(null),
 });
 export type Evidence = z.infer<typeof Evidence>;
 
@@ -52,7 +54,7 @@ export function publishDay(db: Db, workDate: string, evidence: Evidence, timezon
     }
   }
   db.transaction(tx => {
-    const row = { receivedAt: new Date(), warnings: evidence.warnings };
+    const row = { receivedAt: new Date(), warnings: evidence.warnings, coveredTo: evidence.coveredTo };
     tx.insert(day)
       .values({ workDate, ...row })
       .onConflictDoUpdate({ target: day.workDate, set: row })
@@ -96,6 +98,8 @@ export interface DayView {
   previous: string | null;
   next: string | null;
   warnings: string[];
+  /** Still arriving, so its activity hasn't been matched to jobs yet. */
+  live: boolean;
   timeline: Timeline | null;
   answers: { id: string; start: number; end: number; job: string | null; hours: number; note: string }[];
   lines: LineView[];
@@ -162,6 +166,7 @@ export function readDay(db: Db, workDate: string): DayView | null {
         .limit(1)
         .get()?.d ?? null,
     warnings: row.warnings,
+    live: row.coveredTo !== null,
     timeline: buildTimeline(
       spans.map(s => ({ ...s, start: s.startAt.getTime(), end: s.endAt.getTime() })),
       answers,
@@ -175,7 +180,7 @@ export function readDay(db: Db, workDate: string): DayView | null {
 export class Refused extends Error {}
 
 const sentAlready = () => new Refused('That job is already in LibreHours for this day. Change it there.');
-const isSent = (db: Db, workDate: string, job: string | null) =>
+export const isSent = (db: Db, workDate: string, job: string | null) =>
   job !== null &&
   !!db
     .select()

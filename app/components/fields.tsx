@@ -30,11 +30,21 @@ export function HoursField({
   );
 }
 
-export function NoteField({ value, max, onChange }: { value: string; max: number; onChange: (note: string) => void }) {
+export function NoteField({
+  value,
+  max,
+  rows = 3,
+  onChange,
+}: {
+  value: string;
+  max: number;
+  rows?: number;
+  onChange: (note: string) => void;
+}) {
   return (
     <TextField className="field" value={value} maxLength={max} onChange={onChange}>
       <Label>Note</Label>
-      <TextArea rows={3} />
+      <TextArea rows={rows} />
     </TextField>
   );
 }

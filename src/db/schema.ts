@@ -88,6 +88,8 @@ export const day = sqliteTable('day', {
   receivedAt: at('received_at').notNull(),
   /** What couldn't be read, so a hole in the evidence isn't mistaken for free time. */
   warnings: text('warnings', { mode: 'json' }).$type<string[]>().notNull(),
+  /** The day is still arriving, and is complete up to here. Null once it has been reviewed. */
+  coveredTo: at('covered_to'),
 });
 
 export const span = sqliteTable(
@@ -138,6 +140,32 @@ export const answer = sqliteTable(
     job: text('job'),
     hours: real('hours').notNull(),
     note: text('note').notNull(),
+    /** It was said ahead of time, so its end is worth asking about. */
+    planned: flag('planned').notNull().default(false),
   },
   t => [uniqueIndex('answer_gap').on(t.workDate, t.startAt)],
 );
+
+// ---- Nudges ----
+
+/** A browser that shows notifications. */
+export const device = sqliteTable('device', {
+  endpoint: text('endpoint').primaryKey(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  createdAt: at('created_at').notNull(),
+});
+
+export const nudge = sqliteTable('nudge', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind', { enum: ['quiet', 'plan'] }).notNull(),
+  /** When the quiet began, or when the plan ended. */
+  about: at('about').notNull(),
+  sentAt: at('sent_at').notNull(),
+});
+
+/** Things the server makes once and keeps, such as its push keys. */
+export const setting = sqliteTable('setting', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});

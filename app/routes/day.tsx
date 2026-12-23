@@ -84,6 +84,9 @@ function DayPage({ day, timezone, timesheetUrl }: Route.ComponentProps['loaderDa
           <Text c="dimmed">{day.workDate}</Text>
         </div>
         <Group component="nav" gap="xs" wrap="nowrap" aria-label="Days">
+          <Button variant="default" component={Link} to="/now">
+            Check in
+          </Button>
           <DayLink date={day.previous} label="Earlier day" arrow="←" />
           <DayLink date={day.next} label="Later day" arrow="→" />
         </Group>
@@ -104,6 +107,7 @@ function DayPage({ day, timezone, timesheetUrl }: Route.ComponentProps['loaderDa
             <Timeline
               timeline={day.timeline}
               timezone={timezone}
+              live={day.live}
               onPick={mark => {
                 const answer = day.answers.find(a => a.start === mark.start && mark.kind === 'answer') ?? null;
                 setTarget({ start: mark.start, end: mark.end!, answer });

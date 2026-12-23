@@ -13,6 +13,16 @@ A computer sends each day's evidence, already judged, with a token that can do n
 `Evidence` in `src/days.ts` is the format. Sending a day again replaces its evidence and keeps answers, hand edits, and
 lines already sent. A day runs from 6 AM to 6 AM.
 
+A day still under way can be sent every few minutes with `coveredTo`, the time up to which it's complete. Then Daybook
+can nudge.
+
+## Nudges
+
+`/now` says what you're doing, or what you'll be doing for the next while. With notifications turned on there, Daybook
+asks once after 45 quiet minutes at a workplace, and when something planned is up. It stays quiet when reports are more
+than 20 minutes old. On an iPhone this needs Daybook on the Home Screen. The push keys are made on first use and kept in
+the database.
+
 ## Run it
 
     cp .env.example .env     # then fill in the empty values
@@ -39,6 +49,8 @@ headless Chromium, with a stand-in LibreHours).
 
 - `src/timeline.ts`: turns spans into the two lines, the gaps, and the labels. Pure.
 - `src/days.ts`: publishing, answering, editing, and sending a day.
+- `src/nudge.ts`: when to nudge. Pure. `src/nudger.ts` checks every minute, and `src/push.ts` delivers.
+- `src/checkin.ts`: saying what you're doing now.
 - `src/timesheet/`: the `Timesheet` interface and its one backend, LibreHours' agent API.
 - `src/auth.server.ts`: passkeys only. A new one needs a live setup link or a session.
 

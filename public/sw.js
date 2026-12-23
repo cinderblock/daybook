@@ -14,3 +14,29 @@ self.addEventListener('fetch', event => {
     ),
   );
 });
+
+self.addEventListener('push', event => {
+  const { title, body, url } = event.data.json();
+  event.waitUntil(
+    // One tag, so a newer nudge replaces the one before.
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icons/icon-192.png',
+      tag: 'nudge',
+      renotify: true,
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const { url } = event.notification.data;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async ([open]) => {
+      if (!open) return self.clients.openWindow(url);
+      await open.navigate(url);
+      return open.focus();
+    }),
+  );
+});

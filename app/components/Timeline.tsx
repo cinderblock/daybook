@@ -12,10 +12,13 @@ const PLACE_COLORS = 5;
 export function Timeline({
   timeline,
   timezone,
+  live,
   onPick,
 }: {
   timeline: Data;
   timezone: string;
+  /** Nothing has been matched to jobs yet, so only answers are known to be work. */
+  live: boolean;
   onPick: (mark: Mark) => void;
 }) {
   const y = (t: number) => ((t - timeline.start) / MINUTE) * PX_PER_MINUTE;
@@ -32,7 +35,7 @@ export function Timeline({
           <i className="gap" /> Gap
         </li>
         <li>
-          <i className="personal" /> Not work
+          <i className="personal" /> {live ? 'Not sorted yet' : 'Not work'}
         </li>
         <li>
           <i className="travel" /> Traveling
