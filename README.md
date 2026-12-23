@@ -23,6 +23,13 @@ asks once after 45 quiet minutes at a workplace, and when something planned is u
 than 20 minutes old. On an iPhone this needs Daybook on the Home Screen. The push keys are made on first use and kept in
 the database.
 
+## Claude (optional)
+
+With `ANTHROPIC_API_KEY` set, a box on the day page and `/now` takes plain words, such as "lunch till 1:30, then fixed
+the printer", and proposes blocks of time. Nothing is saved until you add a block. Claude is sent the words, that day's
+timeline (labels, jobs, and place names), and your job names. It never sees coordinates. Without a key this is
+hidden, and everything else works.
+
 ## Run it
 
     cp .env.example .env     # then fill in the empty values
@@ -43,7 +50,7 @@ that sends evidence:
 ## Checks
 
 Run `bun run typecheck`, `bun run test`, `bun run format:check`, and `bun run test:e2e` (the production build in
-headless Chromium, with a stand-in LibreHours).
+headless Chromium, with stand-ins for LibreHours and Claude).
 
 ## Where things are
 
@@ -51,6 +58,8 @@ headless Chromium, with a stand-in LibreHours).
 - `src/days.ts`: publishing, answering, editing, and sending a day.
 - `src/nudge.ts`: when to nudge. Pure. `src/nudger.ts` checks every minute, and `src/push.ts` delivers.
 - `src/checkin.ts`: saying what you're doing now.
+- `src/assistant/`: the `Assistant` interface and its one backend, Claude.
+- `src/fill.ts`: turning words into blocks of time.
 - `src/timesheet/`: the `Timesheet` interface and its one backend, LibreHours' agent API.
 - `src/auth.server.ts`: passkeys only. A new one needs a live setup link or a session.
 

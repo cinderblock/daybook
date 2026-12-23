@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 
 import { type Page, expect, test } from '@playwright/test';
 
-import { appEnv } from '../playwright.config.ts';
+import { appEnv, claudeUrl, keylessEnv } from '../playwright.config.ts';
 
 const DAY = '2026-01-13';
 const WIDGET = 'Acme:Widget';
@@ -19,11 +19,19 @@ const evidence = {
   lines: [{ job: WIDGET, hours: 1.5, note: 'Assembly' }],
 };
 
-const cli = (script: string, ...args: string[]) =>
+const cli = (script: string, args: string[] = [], env = appEnv) =>
   execFileSync('bun', [`src/cli/${script}.ts`, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, ...appEnv },
+    env: { ...process.env, ...env },
   }).split(/\r?\n/)[0]!;
+
+async function signIn(page: Page, env = appEnv) {
+  await withPasskeys(page);
+  await page.goto(cli('setup-link', [], env));
+  await page.getByRole('button', { name: 'Create passkey' }).click();
+  // Leaving sooner would cut the sign-in short.
+  await page.waitForURL(url => url.pathname !== '/setup');
+}
 
 async function withPasskeys(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -50,7 +58,7 @@ test('from a setup link to hours in LibreHours', async ({ page, request }) => {
   await expect(page).toHaveURL(/\/signin$/);
 
   // The computer sends a day with a token that can't read it back.
-  const headers = { Authorization: `Bearer ${cli('ingest-token', 'e2e')}` };
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['e2e'])}` };
   const url = `/api/ingest/${DAY}`;
   expect((await request.put(url, { data: evidence })).status()).toBe(401);
   expect((await request.put(url, { data: { spans: [{}] }, headers })).status()).toBe(400);
@@ -103,10 +111,54 @@ test('from a setup link to hours in LibreHours', async ({ page, request }) => {
   await expect(page.getByRole('alert')).toContainText('used or has expired');
 });
 
+test('filling a day in from plain words', async ({ page, request }) => {
+  const day = '2026-01-14';
+  const moved = JSON.parse(JSON.stringify(evidence).replaceAll(DAY, day));
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['words'])}` };
+  expect((await request.put(`/api/ingest/${day}`, { data: moved, headers })).status()).toBe(200);
+  await signIn(page);
+  await page.goto(`/day/${day}`);
+  await expect(page.getByText('1.5 h, 2 gaps to fill')).toBeVisible();
+
+  const reply = {
+    blocks: [
+      { start: '09:00', end: '10:00', job: 2, note: 'Fixed the printer' },
+      { start: '11:40', end: '13:00', job: null, note: 'Lunch' },
+    ],
+    question: null,
+  };
+  await request.post(`${claudeUrl}/next`, { data: { reply } });
+  await page.getByLabel('Say what happened').fill('fixed the printer until 10, lunch at 11:40');
+  await page.getByRole('button', { name: 'Work it out' }).click();
+  await expect(page.getByText('Fixed the printer', { exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/fill.png', fullPage: true });
+  await page.getByRole('button', { name: 'Add 9:00–10:00 AM' }).click();
+  await expect(page.getByText('2.5 h, 1 gap to fill')).toBeVisible();
+  await page.getByRole('button', { name: 'Add 11:40 AM–1:00 PM' }).click();
+  await expect(page.getByText('Not work: Lunch')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Added' })).toHaveCount(2);
+
+  await request.post(`${claudeUrl}/next`, { data: { reply: { blocks: [], question: 'Which job was that?' } } });
+  await page.getByRole('button', { name: 'Work it out' }).click();
+  await expect(page.getByText('Which job was that?')).toBeVisible();
+  await request.post(`${claudeUrl}/next`, { data: { status: 400 } });
+  await page.getByRole('button', { name: 'Work it out' }).click();
+  await expect(page.getByRole('alert')).toContainText('Claude refused the request');
+});
+
+test('without a Claude key, its help is hidden and the rest works', async ({ page }) => {
+  await signIn(page, keylessEnv);
+  await page.goto(`${keylessEnv.PUBLIC_BASE_URL}/now`);
+  await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
+  await expect(page.getByLabel('Say what happened')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Not work' }).click();
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByText('Not work', { exact: true }).last()).toBeVisible();
+  await expect(page.getByLabel('Say what happened')).toHaveCount(0);
+});
+
 test('checking in for a while, then finishing early', async ({ page }) => {
-  await withPasskeys(page);
-  await page.goto(cli('setup-link'));
-  await page.getByRole('button', { name: 'Create passkey' }).click();
+  await signIn(page);
   await page.getByRole('link', { name: 'Check in' }).click();
   await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
   await page.getByText('2 h', { exact: true }).click();

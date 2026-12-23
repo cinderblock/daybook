@@ -90,7 +90,7 @@ export function buildTimeline(spans: SpanIn[], answers: AnswerIn[]): Timeline | 
     start: a.start,
     end: a.end,
     kind: 'answer',
-    text: a.job ? [jobName(a.job), a.note].filter(Boolean).join(': ') : 'Not work',
+    text: a.job ? [jobName(a.job), a.note].filter(Boolean).join(': ') : ['Not work', a.note].filter(Boolean).join(': '),
   }));
   for (const s of segments) if (s.state === 'gap') marks.push({ start: s.start, end: s.end, kind: 'gap', text: '' });
 

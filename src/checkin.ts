@@ -43,19 +43,24 @@ export function checkIn(db: Db, { start, end, job, note }: CheckIn, now: number,
   if (workDateOf(end - 1, timezone) !== workDate) throw new Refused('That runs past 6 AM, when the next day starts.');
   db.transaction(t => {
     const tx = t as unknown as Db;
-    tx.insert(day)
-      .values({ workDate, receivedAt: new Date(now), warnings: [] })
-      .onConflictDoNothing()
-      .run();
     // Something new takes over from whatever was still running.
     const at = new Date(start);
     endAnswer(tx, and(lt(answer.startAt, at), gt(answer.endAt, at)), start);
-    answerGap(tx, workDate, { start, end, job: job ?? '', hours: job ? quarterHours(end - start) : 0, note });
-    tx.update(answer)
-      .set({ planned: end > now })
-      .where(and(eq(answer.workDate, workDate), eq(answer.startAt, at)))
-      .run();
+    saveBlock(tx, workDate, { start, end, job, note }, now);
   });
+}
+
+/** Keep one block of time, even on a day nothing has reported yet. One that isn't over is a plan. */
+export function saveBlock(tx: Db, workDate: string, { start, end, job, note }: CheckIn, now: number): void {
+  tx.insert(day)
+    .values({ workDate, receivedAt: new Date(now), warnings: [] })
+    .onConflictDoNothing()
+    .run();
+  answerGap(tx, workDate, { start, end, job: job ?? '', hours: job ? quarterHours(end - start) : 0, note });
+  tx.update(answer)
+    .set({ planned: end > now })
+    .where(and(eq(answer.workDate, workDate), eq(answer.startAt, new Date(start))))
+    .run();
 }
 
 const runningAt = (now: number) => and(lte(answer.startAt, new Date(now)), gt(answer.endAt, new Date(now)));

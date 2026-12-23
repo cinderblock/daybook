@@ -1,3 +1,5 @@
+import { fromAbsolute, parseDateTime, toZoned } from '@internationalized/date';
+
 /** Work days run from 6 AM to 6 AM, so late-night work belongs to the evening it continues. */
 export const DAY_START_HOUR = 6;
 export const MINUTE = 60_000;
@@ -34,6 +36,21 @@ const clock = (at: number, timezone: string) =>
     .replace(/\s/g, ' ');
 
 export const formatTime = clock;
+
+/** 24-hour "HH:MM". */
+export function clock24(at: number, timezone: string): string {
+  const { hour, minute } = fromAbsolute(at, timezone);
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** The moment a work day's clock shows "HH:MM". Before 6 AM is the next calendar date. Null: not a time. */
+export function atClock(workDate: string, hhmm: string, timezone: string): number | null {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) return null;
+  const date = Number(hhmm.slice(0, 2)) < DAY_START_HOUR ? addDays(workDate, 1) : workDate;
+  return toZoned(parseDateTime(`${date}T${hhmm}`), timezone)
+    .toDate()
+    .getTime();
+}
 
 /** "2:05–2:50 PM", or "11:30 PM–12:15 AM" across noon or midnight. */
 export function formatRange(from: number, to: number, timezone: string): string {

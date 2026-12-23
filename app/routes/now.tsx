@@ -4,6 +4,7 @@ import { Input, Label, Radio, RadioGroup, SearchField } from 'react-aria-compone
 import { Link, useFetcher, useRevalidator } from 'react-router';
 import { z } from 'zod';
 
+import { assistant } from '../../src/assistant.server.ts';
 import { requireOwner } from '../../src/auth.server.ts';
 import { activePlan, checkIn, endPlan, momentAt, quietNow, recentJobs } from '../../src/checkin.ts';
 import { config } from '../../src/config.server.ts';
@@ -12,6 +13,7 @@ import { db } from '../../src/db.server.ts';
 import { DeviceForm, addDevice, notify, removeDevice, vapidKeys, webPush } from '../../src/push.ts';
 import { MINUTE, formatRange, formatTime, workDateOf } from '../../src/time.ts';
 import { JobName } from '../components/AnswerSheet.tsx';
+import { FillBox } from '../components/FillBox.tsx';
 import { Notifications } from '../components/Notifications.tsx';
 import { NoteField } from '../components/fields.tsx';
 import type { loader as jobsLoader } from './day.jobs.ts';
@@ -28,6 +30,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     plan: plan && { job: plan.job, note: plan.note, end: plan.endAt.getTime() },
     jobs: recentJobs(db),
     publicKey: vapidKeys(db).publicKey,
+    hasAssistant: assistant !== null,
   };
 }
 
@@ -102,7 +105,7 @@ const AHEAD = [
 ];
 
 export default function Now({ loaderData }: Route.ComponentProps) {
-  const { today, timezone, since, plan, jobs, publicKey } = loaderData;
+  const { today, timezone, since, plan, jobs, publicKey, hasAssistant } = loaderData;
   const save = useFetcher<NowResult>();
   const { revalidate } = useRevalidator();
   const done = save.data?.done;
@@ -169,6 +172,7 @@ export default function Now({ loaderData }: Route.ComponentProps) {
           busy={save.state !== 'idle'}
           onSave={values => save.submit({ intent: 'check-in', since: since ?? '', ...values }, { method: 'post' })}
         />
+        {hasAssistant && <FillBox workDate={today} timezone={timezone} />}
         <Notifications publicKey={publicKey} />
       </Stack>
     </Container>

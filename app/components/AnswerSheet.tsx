@@ -96,11 +96,7 @@ function AnswerForm({ target, dayJobs, workDate, onClose }: Props & { target: Ta
         <Button disabled={!job} loading={busy} onClick={() => submit({ intent: 'answer', job: job!, hours, note })}>
           Add {hours} h
         </Button>
-        <Button
-          variant="default"
-          disabled={busy}
-          onClick={() => submit({ intent: 'answer', job: '', hours: 0, note: '' })}
-        >
+        <Button variant="default" disabled={busy} onClick={() => submit({ intent: 'answer', job: '', hours: 0, note })}>
           Not work
         </Button>
         {answer && (

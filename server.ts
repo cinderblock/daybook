@@ -25,6 +25,8 @@ async function staticFile(pathname: string): Promise<Response | null> {
 
 const server = Bun.serve({
   port: config.port,
+  // Seconds. Bun's 10 would cut off a request that is waiting for Claude.
+  idleTimeout: 120,
   async fetch(request) {
     const url = new URL(request.url);
     try {

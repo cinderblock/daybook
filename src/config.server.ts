@@ -25,4 +25,6 @@ export const config = {
   timezone: need('TIMEZONE'),
   libreHoursUrl: origin('LIBREHOURS_URL'),
   libreHoursToken: need('LIBREHOURS_TOKEN'),
+  /** The one optional setting. Without it, what Claude helps with is hidden. */
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || null,
 };

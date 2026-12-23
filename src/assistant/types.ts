@@ -1,0 +1,26 @@
+/** Optional help with words. Nothing it returns is saved until a person says so. Claude is the one backend. */
+export interface FillRequest {
+  /** What the person wrote. */
+  words: string;
+  workDate: string;
+  /** Local HH:MM, when the day is today. */
+  now: string | null;
+  /** What's known about the day, one line each, in order. */
+  known: string[];
+  /** Jobs by full name, likeliest first. */
+  jobs: string[];
+}
+
+export interface FillReply {
+  /** Times are local HH:MM. A null job is time that wasn't work. */
+  blocks: { start: string; end: string; job: string | null; note: string }[];
+  /** What it needs to know to do better, if anything. */
+  question: string | null;
+}
+
+export interface Assistant {
+  fill(request: FillRequest): Promise<FillReply>;
+}
+
+/** It couldn't help, in words for the person. */
+export class AssistantError extends Error {}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useFetcher } from 'react-router';
 import { z } from 'zod';
 
+import { assistant } from '../../src/assistant.server.ts';
 import { requireOwner } from '../../src/auth.server.ts';
 import { config } from '../../src/config.server.ts';
 import { AnswerForm, LineForm, Refused, answerGap, clearAnswer, editLine, readDay, sendDay } from '../../src/days.ts';
@@ -11,6 +12,7 @@ import { formatDate, isWorkDate } from '../../src/time.ts';
 import { timesheet } from '../../src/timesheet.server.ts';
 import { TimesheetError } from '../../src/timesheet/types.ts';
 import { AnswerSheet, type Target } from '../components/AnswerSheet.tsx';
+import { FillBox } from '../components/FillBox.tsx';
 import { LineList } from '../components/LineList.tsx';
 import { Timeline } from '../components/Timeline.tsx';
 import type { Route } from './+types/day';
@@ -19,7 +21,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   await requireOwner(request);
   const day = isWorkDate(params.date) ? readDay(db, params.date) : null;
   if (!day) throw new Response('No such day', { status: 404 });
-  return { day, timezone: config.timezone, timesheetUrl: timesheet.dayUrl(day.workDate) };
+  return {
+    day,
+    timezone: config.timezone,
+    timesheetUrl: timesheet.dayUrl(day.workDate),
+    hasAssistant: assistant !== null,
+  };
 }
 
 export interface Result {
@@ -67,7 +74,7 @@ export default function Day({ loaderData }: Route.ComponentProps) {
   return <DayPage key={loaderData.day.workDate} {...loaderData} />;
 }
 
-function DayPage({ day, timezone, timesheetUrl }: Route.ComponentProps['loaderData']) {
+function DayPage({ day, timezone, timesheetUrl, hasAssistant }: Route.ComponentProps['loaderData']) {
   const [target, setTarget] = useState<Target | null>(null);
   const send = useFetcher<Result>();
   const gaps = day.timeline?.marks.filter(m => m.kind === 'gap').length ?? 0;
@@ -101,6 +108,7 @@ function DayPage({ day, timezone, timesheetUrl }: Route.ComponentProps['loaderDa
           ))}
         </Alert>
       )}
+      {hasAssistant && <FillBox workDate={day.workDate} timezone={timezone} />}
       <div className="columns">
         <section aria-label="Timeline">
           {day.timeline ? (
