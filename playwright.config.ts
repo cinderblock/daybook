@@ -10,7 +10,7 @@ const CLAUDE_PORT = PORT + 2;
 const KEYLESS_PORT = PORT + 3;
 export const claudeUrl = `http://127.0.0.1:${CLAUDE_PORT}`;
 // Set once in the main process; workers inherit it, and use it to make setup links and tokens.
-process.env.E2E_DATABASE ??= join(tmpdir(), `daybook-e2e-${Date.now()}.db`);
+process.env.E2E_DATABASE ??= join(tmpdir(), `daybook-e2e-${PORT}-${Date.now()}.db`);
 
 export const appEnv = {
   PUBLIC_BASE_URL: `http://localhost:${PORT}`,
