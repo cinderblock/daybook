@@ -8,4 +8,6 @@
 - Daybook only adds drafts. It never submits a day or changes a line that's already in LibreHours.
 - No location, food, or personal activity goes to LibreHours: only job, hours, and note.
 - `public/sw.js` must not cache pages, for the same reason.
+- Push to `master` without asking once every check in the README passes. A push is a release: it publishes an image that
+  gets deployed by itself. Changes to the deployment still need the owner's yes.
 - After changing `src/db/schema.ts`, run `bun run db:generate` and commit the migration.
