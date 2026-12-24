@@ -1,7 +1,9 @@
 import { Alert, Button, Drawer, Group, Stack } from '@mantine/core';
 import { useEffect, useState } from 'react';
+import { Label, Radio, RadioGroup } from 'react-aria-components';
 import { useFetcher } from 'react-router';
 
+import type { CalendarEvent } from '../../src/calendars.ts';
 import type { DayView } from '../../src/days.ts';
 import { formatRange, formatTime } from '../../src/time.ts';
 import { type Mark, jobName, quarterHours } from '../../src/timeline.ts';
@@ -15,7 +17,12 @@ export interface Target {
   answer: DayView['answers'][number] | null;
   /** Work recorded in the same time. */
   also: NonNullable<Mark['also']>;
+  /** Calendar events that may say what it was. */
+  events: CalendarEvent[];
 }
+
+/** Notes go to LibreHours, so a private event's name isn't put in one. */
+const noteFrom = (event: CalendarEvent | undefined) => (event && !event.private ? event.title.slice(0, 500) : '');
 
 interface Props {
   dayJobs: string[];
@@ -45,8 +52,11 @@ export function AnswerSheet({ target, ...props }: Props & { target: Target | nul
 function AnswerForm({ target, dayJobs, pictures, workDate, timezone, onClose }: Props & { target: Target }) {
   const { answer } = target;
   const [job, setJob] = useState<string | null>(answer?.job ?? null);
-  const [hours, setHours] = useState(answer?.job ? answer.hours : quarterHours(target.end - target.start));
-  const [note, setNote] = useState(answer?.note ?? '');
+  // With one event there's little to choose. With more, it could be any of them.
+  const [picked, setPicked] = useState(target.events.length === 1 ? 0 : -1);
+  const { start, end } = target.events[picked] ?? target;
+  const [hours, setHours] = useState(answer?.job ? answer.hours : quarterHours(end - start));
+  const [note, setNote] = useState(answer?.note ?? noteFrom(target.events[picked]));
   const save = useFetcher<Result>();
   useEffect(() => {
     if (save.state === 'idle' && save.data?.error === null) onClose();
@@ -54,7 +64,14 @@ function AnswerForm({ target, dayJobs, pictures, workDate, timezone, onClose }: 
 
   const seen = pictures.filter(t => t >= target.start && t < target.end);
   const submit = (values: Record<string, string | number>) =>
-    save.submit({ start: target.start, end: target.end, ...values }, { method: 'post' });
+    save.submit({ start, end, ...values }, { method: 'post' });
+  const pick = (index: number) => {
+    const next = target.events[index] ?? target;
+    setPicked(index);
+    setHours(quarterHours(next.end - next.start));
+    // Anything typed by hand stays.
+    if (note === noteFrom(target.events[picked])) setNote(noteFrom(target.events[index]));
+  };
   const busy = save.state !== 'idle';
 
   return (
@@ -78,6 +95,21 @@ function AnswerForm({ target, dayJobs, pictures, workDate, timezone, onClose }: 
             </li>
           ))}
         </ul>
+      )}
+      {target.events.some(e => e.start !== target.start || e.end !== target.end) && (
+        <RadioGroup className="field" value={String(picked)} onChange={v => pick(Number(v))} orientation="horizontal">
+          <Label>On the calendar</Label>
+          <div className="chips">
+            {target.events.map((e, i) => (
+              <Radio key={i} value={String(i)} className="chip">
+                {e.title} <small>{formatRange(e.start, e.end, timezone)}</small>
+              </Radio>
+            ))}
+            <Radio value="-1" className="chip">
+              All of it <small>{formatRange(target.start, target.end, timezone)}</small>
+            </Radio>
+          </div>
+        </RadioGroup>
       )}
       <JobPicker value={job} dayJobs={dayJobs} workDate={workDate} onChange={setJob} />
       <HoursField value={hours} min={0.25} onChange={setHours} />

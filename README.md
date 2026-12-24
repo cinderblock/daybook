@@ -32,20 +32,41 @@ can nudge.
 
 `/now` says what you're doing, or what you'll be doing for the next while. With notifications turned on there, Daybook
 asks once after 45 quiet minutes at a workplace, and when something planned is up. It stays quiet when reports are more
-than 20 minutes old. On an iPhone this needs Daybook on the Home Screen. The push keys are made on first use and kept in
-the database.
+than 20 minutes old. A calendar event holds off the first kind, and when it ends Daybook asks once what it
+was for. On an iPhone this needs Daybook on the Home Screen. The push keys are made on first use and kept in the
+database.
 
 ## Food
 
 The day page keeps what you ate, with calories. What you eat most is one tap. A publisher can send `meals` from receipts
 with the day, each with a `key`: it arrives once, and one you remove stays removed. Food never goes to LibreHours.
 
+## Calendars (optional)
+
+With a Google client set, `/now` connects Google accounts, and you choose which of their calendars to read. Events show
+on the timeline. Tap one, or the gap it's in, and its times and title are filled in for you to change or save. Events
+never add hours by themselves, and a private event's title isn't copied into the note.
+
+Daybook can't change a calendar. Every five minutes it reads titles, times, and whether an event is private, from 30 days
+back to a day ahead. It skips all-day events, ones marked Free, and ones you declined. It doesn't ask Google for guests,
+places, or descriptions.
+
+To make the client, in the [Google Cloud console](https://console.cloud.google.com/):
+
+1. Make a project, and enable the Google Calendar API in it.
+2. Set up the Google Auth Platform with an External audience, then publish the app. Left in Testing, it's locked out
+   every seven days. An app only you use doesn't need to be verified: Google shows a warning you can click past.
+3. Make an OAuth client of type Web application, with the redirect URI `<PUBLIC_BASE_URL>/calendar/callback`.
+
+Its ID and secret are `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. A Google Workspace may need its admin to allow the
+app. The keys to connected accounts are encrypted with `AUTH_SECRET`, so changing that means connecting them again.
+
 ## Claude (optional)
 
 With `ANTHROPIC_API_KEY` set, a box on the day page and `/now` takes plain words, such as "lunch till 1:30, then fixed
 the printer", and proposes blocks of time. Nothing is saved until you add a block. Claude is sent the words, the date and
-time, your job names, and that day's timeline: times, activity names, jobs, place names, and notes you've filled in. It
-never sees coordinates.
+time, your job names, and that day's timeline: times, activity names, jobs, place names, notes you've filled in, and the
+titles and times of calendar events, except private ones. It never sees coordinates.
 
 It also estimates calories from words, a photo, or both, and is sent only those. The browser redraws the photo smaller
 first, which drops where it was taken, and Daybook doesn't keep it.
@@ -77,7 +98,7 @@ that sends evidence:
 ## Checks
 
 Run `bun run typecheck`, `bun run test`, `bun run format:check`, and `bun run test:e2e` (the production build in
-headless Chromium, with stand-ins for LibreHours and Claude).
+headless Chromium, with stand-ins for LibreHours, Claude, and Google).
 
 ## Where things are
 
@@ -86,6 +107,8 @@ headless Chromium, with stand-ins for LibreHours and Claude).
 - `src/nudge.ts`: when to nudge. Pure. `src/nudger.ts` checks every minute, and `src/push.ts` delivers.
 - `src/checkin.ts`: saying what you're doing now.
 - `src/assistant/`: the `Assistant` interface and its one backend, Claude.
+- `src/calendar/`: the `CalendarSource` interface and its one backend, Google Calendar.
+- `src/calendars.ts`: connecting accounts, and keeping a copy of their events.
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
 - `src/stills.ts`: camera stills, and forgetting them.

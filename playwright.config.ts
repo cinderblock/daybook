@@ -3,11 +3,13 @@ import { join } from 'node:path';
 
 import { defineConfig, devices } from '@playwright/test';
 
-/** The production build, fresh databases, and stand-ins for LibreHours and Claude. Nothing here reaches the real ones. */
+/** The production build, fresh databases, and stand-ins for LibreHours, Claude, and Google. Nothing here reaches the real ones. */
 const PORT = Number(process.env.E2E_PORT ?? 4190);
 const FAKE_PORT = PORT + 1;
 const CLAUDE_PORT = PORT + 2;
 const KEYLESS_PORT = PORT + 3;
+const GOOGLE_PORT = PORT + 4;
+export const googleUrl = `http://127.0.0.1:${GOOGLE_PORT}`;
 export const claudeUrl = `http://127.0.0.1:${CLAUDE_PORT}`;
 // Set once in the main process; workers inherit it, and use it to make setup links and tokens.
 process.env.E2E_DATABASE ??= join(tmpdir(), `daybook-e2e-${PORT}-${Date.now()}.db`);
@@ -22,14 +24,19 @@ export const appEnv = {
   LIBREHOURS_TOKEN: 'lh_test',
   ANTHROPIC_API_KEY: 'sk-test',
   ANTHROPIC_BASE_URL: claudeUrl,
+  GOOGLE_CLIENT_ID: 'client.example.com',
+  GOOGLE_CLIENT_SECRET: 'google-secret',
+  GOOGLE_TEST_URL: googleUrl,
 };
-/** The same app for someone without a Claude key. */
+/** The same app for someone without a Claude key or a Google client. */
 export const keylessEnv = {
   ...appEnv,
   PUBLIC_BASE_URL: `http://localhost:${KEYLESS_PORT}`,
   PORT: String(KEYLESS_PORT),
   DATABASE_PATH: `${process.env.E2E_DATABASE}.keyless.db`,
   ANTHROPIC_API_KEY: '',
+  GOOGLE_CLIENT_ID: '',
+  GOOGLE_CLIENT_SECRET: '',
 };
 
 export default defineConfig({
@@ -49,6 +56,12 @@ export default defineConfig({
       command: 'bun src/testing/fake-claude.ts',
       env: { FAKE_PORT: String(CLAUDE_PORT) },
       port: CLAUDE_PORT,
+      reuseExistingServer: false,
+    },
+    {
+      command: 'bun src/testing/fake-google.ts',
+      env: { FAKE_PORT: String(GOOGLE_PORT) },
+      port: GOOGLE_PORT,
       reuseExistingServer: false,
     },
     ...[appEnv, keylessEnv].map(env => ({

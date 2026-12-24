@@ -86,10 +86,17 @@ function MarkLabel({ mark, timezone, onPick }: { mark: Mark; timezone: string; o
       </Button>
     );
   }
-  if (mark.kind === 'answer') {
+  if (mark.kind === 'event' && !mark.open)
+    return (
+      <>
+        {time} On the calendar: {mark.text}
+      </>
+    );
+  if (mark.kind === 'answer' || mark.kind === 'event') {
     return (
       <Button className="pick" onPress={() => onPick(mark)}>
-        {time} {mark.text} <u>Change</u>
+        {time} {mark.kind === 'event' && 'On the calendar: '}
+        {mark.text} <u>{mark.kind === 'event' ? 'Fill in' : 'Change'}</u>
         {mark.also?.map(a => (
           <span key={a.job} className="also">
             Also recorded: {jobName(a.job)}, {a.minutes} min

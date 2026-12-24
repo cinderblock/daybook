@@ -1,5 +1,6 @@
 import { type SQL, and, desc, eq, gt, isNotNull, lt, lte } from 'drizzle-orm';
 
+import { eventsOn } from './calendars.ts';
 import { answerGap, clearAnswer, isSent } from './days.ts';
 import { type Db, schema } from './db/index.ts';
 import { type Moment, quietSince } from './nudge.ts';
@@ -31,6 +32,7 @@ export function momentAt(db: Db, now: number, timezone: string): Moment {
   return {
     spans: withJobs(db, workDate, db.select().from(span).where(eq(span.workDate, workDate)).all().map(timed)),
     answers: db.select().from(answer).where(eq(answer.workDate, workDate)).all().map(timed),
+    events: eventsOn(db, workDate),
     coveredTo: db.select().from(day).where(eq(day.workDate, workDate)).get()?.coveredTo?.getTime() ?? null,
     now,
   };
@@ -105,6 +107,7 @@ export function recentJobs(db: Db): string[] {
 
 /** Where a quiet stretch worth offering to fill began, if there is one. */
 export function quietNow(moment: Moment): number | null {
-  const since = quietSince(moment);
+  // An event explains the quiet, but it still has to be filled in.
+  const since = quietSince({ ...moment, events: [] });
   return since !== null && moment.now - since >= MIN_GAP ? since : null;
 }

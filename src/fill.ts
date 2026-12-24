@@ -6,7 +6,7 @@ import { readDay } from './days.ts';
 import { type Db, schema } from './db/index.ts';
 import { Refused } from './refused.ts';
 import { readSorting } from './sorting.ts';
-import { MINUTE, atClock, clock24, formatRange, workDateOf } from './time.ts';
+import { MINUTE, atClock, clock24, dayEnd, formatRange, workDateOf } from './time.ts';
 
 const { answer, span } = schema;
 
@@ -55,8 +55,6 @@ export async function proposeFill(
   };
 }
 
-const dayEnd = (workDate: string, timezone: string) => atClock(workDate, '05:59', timezone)! + MINUTE;
-
 /** The day as the timeline shows it, one line per thing. */
 function knownLines(db: Db, workDate: string, timezone: string): string[] {
   const view = readDay(db, workDate);
@@ -67,6 +65,7 @@ function knownLines(db: Db, workDate: string, timezone: string): string[] {
     personal: view.live ? 'On the computer' : 'Not work',
     gap: 'Gap: nothing recorded',
     answer: 'Already filled in',
+    event: 'On the calendar',
     place: '',
   };
   return [
@@ -75,7 +74,8 @@ function knownLines(db: Db, workDate: string, timezone: string): string[] {
       text: `${range(p)} ${p.color === null ? '' : 'At: '}${p.label}`,
     })),
     ...view.timeline.marks
-      .filter(m => m.end !== null)
+      // A private event is the owner's business.
+      .filter(m => m.end !== null && !m.private)
       .map(m => ({
         at: m.start,
         text: `${range({ start: m.start, end: m.end! })} ${[say[m.kind], m.text].filter(Boolean).join(': ')}`,

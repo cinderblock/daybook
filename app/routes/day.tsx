@@ -1,12 +1,23 @@
 import { Alert, Anchor, Button, Container, Group, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
-import { Link, useFetcher } from 'react-router';
+import { Link, useFetcher, useSearchParams } from 'react-router';
 import { z } from 'zod';
 
 import { assistant } from '../../src/assistant.server.ts';
 import { requireOwner } from '../../src/auth.server.ts';
+import { calendars } from '../../src/calendars.server.ts';
+import { readAccounts } from '../../src/calendars.ts';
 import { config } from '../../src/config.server.ts';
-import { AnswerForm, LineForm, answerGap, clearAnswer, editLine, readDay, sendDay } from '../../src/days.ts';
+import {
+  AnswerForm,
+  type DayView,
+  LineForm,
+  answerGap,
+  clearAnswer,
+  editLine,
+  readDay,
+  sendDay,
+} from '../../src/days.ts';
 import { db } from '../../src/db.server.ts';
 import { readMeals, usualMeals } from '../../src/meals.ts';
 import { Refused } from '../../src/refused.ts';
@@ -15,6 +26,7 @@ import { stills } from '../../src/stills.server.ts';
 import { clock24, formatDate, isWorkDate, workDateOf } from '../../src/time.ts';
 import { timesheet } from '../../src/timesheet.server.ts';
 import { TimesheetError } from '../../src/timesheet/types.ts';
+import type { Mark } from '../../src/timeline.ts';
 import { AnswerSheet, type Target } from '../components/AnswerSheet.tsx';
 import { FillBox } from '../components/FillBox.tsx';
 import { Food } from '../components/Food.tsx';
@@ -38,6 +50,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     clock: workDateOf(now, config.timezone) === day.workDate ? clock24(now, config.timezone) : null,
     timezone: config.timezone,
     timesheetUrl: timesheet.dayUrl(day.workDate),
+    calendarProblems: calendars ? readAccounts(db).filter(a => a.problem) : [],
     hasAssistant: assistant !== null,
     sorting: assistant && readSorting(db, day.workDate),
     autoSort: sortsByItself(db),
@@ -85,12 +98,27 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Res
 export const meta = ({ params }: Route.MetaArgs) => [{ title: `${params.date} · Daybook` }];
 
 export default function Day({ loaderData }: Route.ComponentProps) {
+  // A nudge about an event opens it.
+  const event = useSearchParams()[0].get('event');
   // Keyed, so nothing half-typed follows you to another day.
-  return <DayPage key={loaderData.day.workDate} {...loaderData} />;
+  return <DayPage key={`${loaderData.day.workDate} ${event}`} event={Number(event)} {...loaderData} />;
+}
+
+function targetOf(mark: Mark, answers: DayView['answers']): Target {
+  const { start, end, kind, text, also = [], events = [] } = mark;
+  return {
+    start,
+    end: end!,
+    answer: (kind === 'answer' && answers.find(a => a.start === start)) || null,
+    also,
+    events: kind === 'event' ? [{ start, end: end!, title: text, private: mark.private! }] : events,
+  };
 }
 
 function DayPage({
+  event,
   day,
+  calendarProblems,
   pictures,
   meals,
   usual,
@@ -100,8 +128,11 @@ function DayPage({
   hasAssistant,
   sorting,
   autoSort,
-}: Route.ComponentProps['loaderData']) {
-  const [target, setTarget] = useState<Target | null>(null);
+}: Route.ComponentProps['loaderData'] & { event: number }) {
+  const [target, setTarget] = useState<Target | null>(() => {
+    const mark = day.timeline?.marks.find(m => m.kind === 'event' && m.open && m.start === event);
+    return mark ? targetOf(mark, day.answers) : null;
+  });
   const send = useFetcher<Result>();
   const gaps = day.timeline?.marks.filter(m => m.kind === 'gap').length ?? 0;
   const total = day.lines.reduce((sum, l) => sum + l.hours, 0);
@@ -134,6 +165,18 @@ function DayPage({
           ))}
         </Alert>
       )}
+      {calendarProblems.length > 0 && (
+        <Alert color="yellow" mb="md" title="Calendar events may be missing">
+          {calendarProblems.map(a => (
+            <div key={a.email}>
+              {a.email}: {a.problem}
+            </div>
+          ))}
+          <Anchor component={Link} to="/now" inherit>
+            See your calendars
+          </Anchor>
+        </Alert>
+      )}
       {hasAssistant && <FillBox workDate={day.workDate} timezone={timezone} />}
       <Food
         workDate={day.workDate}
@@ -150,10 +193,7 @@ function DayPage({
               timeline={day.timeline}
               timezone={timezone}
               live={day.live}
-              onPick={mark => {
-                const answer = day.answers.find(a => a.start === mark.start && mark.kind === 'answer') ?? null;
-                setTarget({ start: mark.start, end: mark.end!, answer, also: mark.also ?? [] });
-              }}
+              onPick={mark => setTarget(targetOf(mark, day.answers))}
             />
           ) : (
             <Text>Nothing was recorded this day.</Text>

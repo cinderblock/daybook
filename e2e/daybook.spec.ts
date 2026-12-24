@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 
 import { type Page, expect, test } from '@playwright/test';
 
-import { appEnv, claudeUrl, keylessEnv } from '../playwright.config.ts';
+import { appEnv, claudeUrl, googleUrl, keylessEnv } from '../playwright.config.ts';
+import { googleEvent } from '../src/testing/fake-google.ts';
 import { atClock, workDateOf } from '../src/time.ts';
 
 const DAY = '2026-01-13';
@@ -249,11 +250,12 @@ test('sorting live activity into jobs', async ({ page, request }) => {
   await expect(sorting.getByRole('switch')).toBeChecked();
 });
 
-test('without a Claude key, its help is hidden and the rest works', async ({ page }) => {
+test('without a Claude key or a Google client, their parts are hidden and the rest works', async ({ page }) => {
   await signIn(page, keylessEnv);
   await page.goto(`${keylessEnv.PUBLIC_BASE_URL}/now`);
   await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
   await expect(page.getByLabel('Say what happened')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Calendars' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Not work' }).click();
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page.getByText('Not work', { exact: true }).last()).toBeVisible();
@@ -321,6 +323,76 @@ test('camera stills in a gap', async ({ page, request, playwright }) => {
   const stranger = await playwright.request.newContext({ baseURL: appEnv.PUBLIC_BASE_URL, extraHTTPHeaders: headers });
   expect((await stranger.get(path, { maxRedirects: 0 })).status()).toBe(302);
   await stranger.dispose();
+});
+
+test('connecting a calendar, and filling a gap from an event', async ({ page, request }) => {
+  const problems: string[] = [];
+  page.on('pageerror', e => problems.push(e.message));
+  // Only the last month is read. Another test has yesterday.
+  const day = workDateOf(Date.now() - 3 * 24 * 3_600_000, appEnv.TIMEZONE);
+  const time = (hhmm: string) => atClock(day, hhmm, appEnv.TIMEZONE)!;
+  const iso = (hhmm: string) => new Date(time(hhmm)).toISOString();
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['calendar'])}` };
+  const spans = [{ kind: 'place', start: iso('09:00'), end: iso('12:00'), label: 'Office', workplace: true }];
+  expect((await request.put(`/api/ingest/${day}`, { data: { spans, lines: [] }, headers })).status()).toBe(200);
+  const me = 'me@example.com';
+  const account = {
+    calendars: [
+      { id: me, summary: me, primary: true },
+      { id: 'team', summary: 'Team' },
+    ],
+    events: {
+      [me]: [googleEvent('Design review', iso('10:00'), iso('11:00'))],
+      team: [googleEvent('Site call', iso('13:00'), iso('14:00'))],
+    },
+  };
+  await request.post(`${googleUrl}/accounts`, { data: { [me]: account } });
+
+  await signIn(page);
+  await page.goto('/now');
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('button', { name: 'Connect a Google account' }).click();
+  await expect(page).toHaveURL(/\/now\?calendar=yes$/);
+  await expect(section.getByRole('switch', { name: me })).toBeChecked();
+  const team = section.getByRole('switch', { name: 'Team' });
+  await expect(team).not.toBeChecked();
+  const saved = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/now'));
+  await section.getByText('Team', { exact: true }).click();
+  await saved;
+  await page.reload();
+  await expect(team).toBeChecked();
+  await page.screenshot({ path: 'test-results/calendars.png', fullPage: true });
+
+  // The gap is three hours, and the event says what one of them was.
+  await page.goto(`/day/${day}`);
+  await expect(page.getByText('0 h, 1 gap to fill')).toBeVisible();
+  await page.screenshot({ path: 'test-results/calendar-day.png', fullPage: true });
+  await page.getByRole('button', { name: /9:00 AM–12:00 PM Gap/ }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByLabel('Note')).toHaveValue('Design review');
+  await sheet.getByText('All of it').click();
+  await expect(sheet.getByLabel('Note')).toHaveValue('');
+  await sheet.getByText('Design review').click();
+  await sheet.getByLabel('Find another job').fill('widget');
+  await sheet.getByText('Widget').click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/calendar-sheet.png' });
+  await sheet.getByRole('button', { name: 'Add 1 h' }).click();
+  await expect(page.getByText('1 h, 2 gaps to fill')).toBeVisible();
+  await expect(page.getByRole('button', { name: /10:00–11:00 AM Widget: Design review/ })).toBeVisible();
+
+  // A nudge opens an event that was somewhere else.
+  await page.goto(`/day/${day}?event=${time('13:00')}`);
+  await expect(sheet.getByText('What was 1:00–2:00 PM?')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Not work' }).click();
+  await expect(page.getByText('Not work: Site call')).toBeVisible();
+
+  // An answer nobody asked for connects nothing.
+  await page.goto('/calendar/callback?code=x&state=y');
+  await expect(section.getByRole('alert')).toContainText('nothing was connected');
+  await section.getByRole('button', { name: `Disconnect ${me}` }).click();
+  await expect(section.getByRole('switch')).toHaveCount(0);
+  expect(problems).toEqual([]);
 });
 
 test('it can be installed, and says when it is offline', async ({ page, context, request }) => {

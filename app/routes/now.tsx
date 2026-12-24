@@ -7,12 +7,15 @@ import { z } from 'zod';
 import { assistant } from '../../src/assistant.server.ts';
 import { requireOwner } from '../../src/auth.server.ts';
 import { activePlan, checkIn, endPlan, likelyJobs, momentAt, quietNow } from '../../src/checkin.ts';
+import { calendars } from '../../src/calendars.server.ts';
+import { readAccounts } from '../../src/calendars.ts';
 import { config } from '../../src/config.server.ts';
 import { clearAnswer } from '../../src/days.ts';
 import { db } from '../../src/db.server.ts';
 import { DeviceForm, addDevice, notify, removeDevice, vapidKeys, webPush } from '../../src/push.ts';
 import { Refused } from '../../src/refused.ts';
 import { MINUTE, formatRange, formatTime, workDateOf } from '../../src/time.ts';
+import { Calendars } from '../components/Calendars.tsx';
 import { JobName } from '../components/JobPicker.tsx';
 import { FillBox } from '../components/FillBox.tsx';
 import { Notifications } from '../components/Notifications.tsx';
@@ -33,6 +36,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     jobs: likelyJobs(db, moment),
     publicKey: vapidKeys(db).publicKey,
     hasAssistant: assistant !== null,
+    /** Null: this install can't read calendars. */
+    accounts: calendars && readAccounts(db),
+    connected: new URL(request.url).searchParams.get('calendar'),
   };
 }
 
@@ -80,6 +86,16 @@ export async function action({ request }: Route.ActionArgs): Promise<NowResult> 
       case 'unsubscribe':
         removeDevice(db, z.string().parse(form.endpoint));
         return { error: null };
+      case 'calendar': {
+        if (!calendars) throw new Response('Not here', { status: 404 });
+        await calendars.choose(z.coerce.number().int().parse(form.id), form.on === 'true', now);
+        return { error: null };
+      }
+      case 'disconnect': {
+        if (!calendars) throw new Response('Not here', { status: 404 });
+        await calendars.disconnect(z.string().parse(form.email));
+        return { error: null };
+      }
       case 'test': {
         const message = { title: 'Nudges are on', body: 'Tap to check in.', url: '/now' };
         const { sent, errors } = await notify(db, webPush(db, config.publicBaseUrl), message);
@@ -107,7 +123,7 @@ const AHEAD = [
 ];
 
 export default function Now({ loaderData }: Route.ComponentProps) {
-  const { today, timezone, since, plan, jobs, publicKey, hasAssistant } = loaderData;
+  const { today, timezone, since, plan, jobs, publicKey, hasAssistant, accounts, connected } = loaderData;
   const save = useFetcher<NowResult>();
   const { revalidate } = useRevalidator();
   const done = save.data?.done;
@@ -176,6 +192,7 @@ export default function Now({ loaderData }: Route.ComponentProps) {
         />
         {hasAssistant && <FillBox workDate={today} timezone={timezone} />}
         <Notifications publicKey={publicKey} />
+        {accounts && <Calendars accounts={accounts} connected={connected} />}
       </Stack>
     </Container>
   );

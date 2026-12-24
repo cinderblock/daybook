@@ -5,13 +5,22 @@ import { type Db, schema } from './db/index.ts';
 import { everyMinute } from './every-minute.ts';
 import { type Nudge, nudgeDue } from './nudge.ts';
 import { type Message, type Sender, notify } from './push.ts';
-import { MINUTE, formatTime } from './time.ts';
+import { MINUTE, formatTime, workDateOf } from './time.ts';
 
 const { device, nudge } = schema;
 const DAY = 24 * 60 * MINUTE;
 
 export function wording(n: Nudge, timezone: string): Message {
   const at = formatTime(n.about, timezone);
+  if (n.kind === 'event') {
+    const { start, title, private: hidden } = n.event;
+    return {
+      // Notifications show on a locked phone.
+      title: `${hidden ? 'Private event' : title}: until ${at}`,
+      body: 'What was it for?',
+      url: `/day/${workDateOf(start, timezone)}?event=${start}`,
+    };
+  }
   const job = n.job?.slice(n.job.lastIndexOf(':') + 1);
   if (n.kind === 'quiet') {
     return { title: `Quiet since ${at}`, body: job ? `Still on ${job}?` : 'What are you up to?', url: '/now' };

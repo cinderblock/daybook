@@ -75,3 +75,30 @@ test('work wins a minute it shares with something personal', () => {
 test('nothing recorded draws nothing', () => {
   expect(buildTimeline([span('place', 0, 60, 'Home')], [])).toBeNull();
 });
+
+test('an event is offered for the gap it is in, cut to fit', () => {
+  const event = (from: number, to: number, title: string) => ({
+    start: T + from * MINUTE,
+    end: T + to * MINUTE,
+    title,
+    private: false,
+  });
+  const spans = [span('place', 0, 120, 'Office'), span('activity', 0, 40, 'assembly', 'Acme:Widget')];
+  const calendar = [event(30, 60, 'Review'), event(115, 180, 'Dinner'), event(300, 330, 'Later')];
+  const t = buildTimeline(spans, [], calendar, T + 150 * MINUTE)!;
+  const gap = t.marks.find(m => m.kind === 'gap')!;
+  expect(gap.events!.map(e => [e.title, mins(e.start), mins(e.end)])).toEqual([['Review', 40, 60]]);
+  // One still going can't be filled in yet, and one still to come isn't shown.
+  const events = t.marks.filter(m => m.kind === 'event');
+  expect(events.map(m => [m.text, m.open])).toEqual([
+    ['Review', true],
+    ['Dinner', false],
+  ]);
+  expect(events[0]!.also).toEqual([{ job: 'Acme:Widget', minutes: 10 }]);
+  // It adds no time by itself.
+  expect(t.segments.find(s => s.state === 'gap')).toMatchObject({ start: T + 40 * MINUTE, end: T + 120 * MINUTE });
+
+  const answer = { start: T + 40 * MINUTE, end: T + 60 * MINUTE, job: null, note: '' };
+  const filled = buildTimeline(spans, [answer], calendar, T + 150 * MINUTE)!;
+  expect(filled.marks.find(m => m.text === 'Review')!.open).toBe(false);
+});

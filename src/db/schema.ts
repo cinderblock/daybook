@@ -175,6 +175,53 @@ export const meal = sqliteTable(
   t => [index('meal_day').on(t.workDate)],
 );
 
+// ---- Calendars ----
+
+/** A calendar account Daybook may read. */
+export const calendarAccount = sqliteTable('calendar_account', {
+  email: text('email').primaryKey(),
+  /** What lets Daybook keep reading, encrypted with `src/seal.ts`. */
+  token: text('token').notNull(),
+  syncedAt: at('synced_at'),
+  /** Why its events may be missing or old. */
+  problem: text('problem'),
+});
+
+export const calendar = sqliteTable(
+  'calendar',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    account: text('account')
+      .notNull()
+      .references(() => calendarAccount.email, { onDelete: 'cascade' }),
+    /** Its id at the source. */
+    sourceId: text('source_id').notNull(),
+    name: text('name').notNull(),
+    /** Only a chosen calendar's events are read. */
+    chosen: flag('chosen').notNull().default(false),
+  },
+  t => [uniqueIndex('calendar_source').on(t.account, t.sourceId)],
+);
+
+export const calendarEvent = sqliteTable(
+  'calendar_event',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    calendarId: integer('calendar_id')
+      .notNull()
+      .references(() => calendar.id, { onDelete: 'cascade' }),
+    /** The same in every calendar an event is on. */
+    uid: text('uid').notNull(),
+    /** The work day it starts in. */
+    workDate: text('work_date').notNull(),
+    startAt: at('start_at').notNull(),
+    endAt: at('end_at').notNull(),
+    title: text('title').notNull(),
+    private: flag('private').notNull(),
+  },
+  t => [index('calendar_event_day').on(t.workDate), index('calendar_event_start').on(t.calendarId, t.startAt)],
+);
+
 // ---- Nudges ----
 
 /** A browser that shows notifications. */
@@ -187,8 +234,8 @@ export const device = sqliteTable('device', {
 
 export const nudge = sqliteTable('nudge', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  kind: text('kind', { enum: ['quiet', 'plan'] }).notNull(),
-  /** When the quiet began, or when the plan ended. */
+  kind: text('kind', { enum: ['quiet', 'plan', 'event'] }).notNull(),
+  /** When the quiet began, or when the plan or event ended. */
   about: at('about').notNull(),
   sentAt: at('sent_at').notNull(),
 });

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { Claude } from './assistant/claude.ts';
 import { activePlan } from './checkin.ts';
 import { Evidence, publishDay, readDay } from './days.ts';
-import { type Db, openDb } from './db/index.ts';
+import { type Db, openDb, schema } from './db/index.ts';
 import { addBlock, proposeFill } from './fill.ts';
 import { FakeClaude } from './testing/fake-claude.ts';
 import { atClock, clock24 } from './time.ts';
@@ -65,6 +65,27 @@ test('it is told the day, the gaps, the jobs, and the words', async () => {
   expect(fake.lastText).toContain('09:00-16:00 At: Office');
   expect(fake.lastText).toContain('12:00-14:00 Gap: nothing recorded');
   expect(fake.lastText).toEndWith('They wrote:\nlunch till 1:30, then the printer');
+});
+
+test('it is told what was on the calendar, except private events', async () => {
+  const { calendar, calendarAccount, calendarEvent } = schema;
+  db.insert(calendarAccount).values({ email: 'me@example.com', token: '' }).run();
+  db.insert(calendar).values({ id: 1, account: 'me@example.com', sourceId: 'a', name: 'a' }).run();
+  const event = (title: string, hidden: boolean) => ({
+    calendarId: 1,
+    uid: title,
+    title,
+    private: hidden,
+    workDate: DAY,
+    startAt: new Date(at('12:30')),
+    endAt: new Date(at('13:30')),
+  });
+  db.insert(calendarEvent)
+    .values([event('Design review', false), event('Doctor', true)])
+    .run();
+  await propose({ blocks: [], question: null });
+  expect(fake.lastText).toContain('12:30-13:30 On the calendar: Design review');
+  expect(fake.lastText).not.toContain('Doctor');
 });
 
 test('nothing already filled in is replaced', async () => {

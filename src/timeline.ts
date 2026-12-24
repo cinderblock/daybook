@@ -1,3 +1,4 @@
+import type { CalendarEvent } from './calendars.ts';
 import { MINUTE } from './time.ts';
 
 /** One day as two lines: what was recorded, and where. Pure, so it can be tested without a database. */
@@ -35,9 +36,15 @@ export interface Mark {
   start: number;
   /** Null for a moment, such as arriving somewhere. */
   end: number | null;
-  kind: 'work' | 'personal' | 'gap' | 'answer' | 'place';
+  kind: 'work' | 'personal' | 'gap' | 'answer' | 'place' | 'event';
   text: string;
-  /** On an answer: jobs with recorded work in the same time, whose hours count as well. */
+  /** On a gap: the calendar events in it, cut to fit. */
+  events?: CalendarEvent[];
+  /** On an event: marked private in the calendar. */
+  private?: boolean;
+  /** On an event: it's over, and nothing filled in covers any of it. */
+  open?: boolean;
+  /** On an answer or an open event: jobs with recorded work in the same time, whose hours count as well. */
   also?: { job: string; minutes: number }[];
 }
 export interface Timeline {
@@ -62,11 +69,18 @@ export const jobName = (job: string) => job.slice(job.lastIndexOf(':') + 1);
 const overlap = (a: { start: number; end: number }, b: { start: number; end: number }) =>
   Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 
-export function buildTimeline(spans: SpanIn[], answers: AnswerIn[]): Timeline | null {
+export function buildTimeline(
+  spans: SpanIn[],
+  answers: AnswerIn[],
+  calendar: CalendarEvent[] = [],
+  now = Infinity,
+): Timeline | null {
+  // What's still to come hasn't happened.
+  const events = calendar.filter(e => e.start <= now);
   const activity = spans.filter(s => s.kind === 'activity' && s.end > s.start);
   const where = spans.filter(s => s.kind !== 'activity').sort((a, b) => a.start - b.start);
   // A night at home runs to the end of the day; only activity, moves and time at work are worth drawing.
-  const drawn = [...activity, ...where.filter(s => s.kind === 'travel' || s.workplace), ...answers];
+  const drawn = [...activity, ...where.filter(s => s.kind === 'travel' || s.workplace), ...answers, ...events];
   if (drawn.length === 0) return null;
   const start = floor(Math.min(...drawn.map(s => s.start))) - PADDING;
   const end = floor(Math.max(...drawn.map(s => s.end))) + PADDING;
@@ -97,7 +111,25 @@ export function buildTimeline(spans: SpanIn[], answers: AnswerIn[]): Timeline | 
     text: a.job ? [jobName(a.job), a.note].filter(Boolean).join(': ') : ['Not work', a.note].filter(Boolean).join(': '),
     also: alsoRecorded(activity, a),
   }));
-  for (const s of segments) if (s.state === 'gap') marks.push({ start: s.start, end: s.end, kind: 'gap', text: '' });
+  for (const s of segments) {
+    if (s.state !== 'gap') continue;
+    const inside = events
+      .filter(e => overlap(e, s) >= MIN_GAP)
+      .map(e => ({ ...e, start: Math.max(e.start, s.start), end: Math.min(e.end, s.end) }));
+    marks.push({ start: s.start, end: s.end, kind: 'gap', text: '', events: inside });
+  }
+  for (const e of events) {
+    const open = e.end <= now && !answers.some(a => overlap(a, e) > 0);
+    marks.push({
+      start: e.start,
+      end: e.end,
+      kind: 'event',
+      text: e.title,
+      private: e.private,
+      open,
+      also: open ? alsoRecorded(activity, e) : [],
+    });
+  }
 
   const outsideAnswers = segments.filter(s => !answers.some(a => overlap(a, s) > 0));
   for (const b of bridge(outsideAnswers.filter(s => s.state === 'work'))) {
@@ -135,7 +167,7 @@ export function buildTimeline(spans: SpanIn[], answers: AnswerIn[]): Timeline | 
   return { start, end, segments, places, marks };
 }
 
-/** Work recorded during an answer, by job. Stretches that overlap count once. */
+/** Work recorded during a block of time, by job. Stretches that overlap count once. */
 function alsoRecorded(activity: SpanIn[], block: { start: number; end: number }): { job: string; minutes: number }[] {
   const time = new Map<string, { total: number; to: number }>();
   for (const s of activity.toSorted((a, b) => a.start - b.start)) {

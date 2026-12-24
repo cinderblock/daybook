@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, isNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { eventsOn } from './calendars.ts';
 import { type Db, schema } from './db/index.ts';
 import { MealIn, receiveMeals } from './meals.ts';
 import { withJobs } from './sorting.ts';
@@ -114,7 +115,7 @@ export interface DayView {
 export const latestDay = (db: Db): string | null =>
   db.select({ d: day.workDate }).from(day).orderBy(desc(day.workDate)).limit(1).get()?.d ?? null;
 
-export function readDay(db: Db, workDate: string): DayView | null {
+export function readDay(db: Db, workDate: string, now = Date.now()): DayView | null {
   const row = db.select().from(day).where(eq(day.workDate, workDate)).get();
   if (!row) return null;
   const answers = db
@@ -180,6 +181,8 @@ export function readDay(db: Db, workDate: string): DayView | null {
         end: s.endAt.getTime(),
       })),
       answers,
+      eventsOn(db, workDate),
+      now,
     ),
     answers,
     lines,

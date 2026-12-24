@@ -54,6 +54,9 @@ export function atClock(workDate: string, hhmm: string, timezone: string): numbe
     .getTime();
 }
 
+/** When a work day stops: 6 AM the next morning. */
+export const dayEnd = (workDate: string, timezone: string): number => atClock(workDate, '05:59', timezone)! + MINUTE;
+
 /** "2:05–2:50 PM", or "11:30 PM–12:15 AM" across noon or midnight. */
 export function formatRange(from: number, to: number, timezone: string): string {
   const a = clock(from, timezone);

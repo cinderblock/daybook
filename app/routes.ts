@@ -9,6 +9,8 @@ export default [
   route('day/:date/food', 'routes/day.food.ts'),
   route('day/:date/sort', 'routes/day.sort.ts'),
   route('day/:date/still/:at', 'routes/day.still.ts'),
+  route('calendar/connect', 'routes/calendar.connect.ts'),
+  route('calendar/callback', 'routes/calendar.callback.ts'),
   route('signin', 'routes/signin.tsx'),
   route('setup', 'routes/setup.tsx'),
   route('api/auth/*', 'routes/api.auth.ts'),

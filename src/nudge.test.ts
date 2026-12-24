@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test';
 
 import { activePlan, checkIn, endPlan, momentAt, quietNow, recentJobs } from './checkin.ts';
 import { Evidence, publishDay, readDay } from './days.ts';
-import { type Db, openDb } from './db/index.ts';
+import { type Db, openDb, schema } from './db/index.ts';
 import { runNudges } from './nudger.ts';
 import { type Delivery, type Message, addDevice, vapidKeys } from './push.ts';
 
@@ -112,4 +112,55 @@ test('a device that is gone is forgotten, and the push keys never change', async
   expect(await nudge('12:30')).toBeNull();
   expect(inbox).toHaveLength(1);
   expect(vapidKeys(db)).toEqual(vapidKeys(db));
+});
+
+/** Put an event on a calendar, as a read would. */
+function planEvent(start: string, end: string, title: string, hidden = false) {
+  const { calendar, calendarAccount, calendarEvent } = schema;
+  db.insert(calendarAccount).values({ email: 'me@example.com', token: '' }).onConflictDoNothing().run();
+  db.insert(calendar)
+    .values({ id: 1, account: 'me@example.com', sourceId: 'a', name: 'a' })
+    .onConflictDoNothing()
+    .run();
+  const when = { startAt: new Date(at(start)), endAt: new Date(at(end)), workDate: DAY };
+  db.insert(calendarEvent)
+    .values({ calendarId: 1, uid: title, title, private: hidden, ...when })
+    .run();
+}
+
+test('an event keeps nudges away, then one asks what it was for', async () => {
+  planEvent('10:00', '11:30', 'Design review');
+  report('11:20');
+  expect(await nudge('11:20')).toBeNull();
+  // The check-in page still offers the whole quiet stretch.
+  expect(quietNow(momentAt(db, at('11:20'), TZ))).toBe(at('10:00'));
+  report('11:35');
+  expect(await nudge('11:36')).toMatchObject({ kind: 'event', about: at('11:30') });
+  expect(inbox).toEqual([
+    {
+      title: 'Design review: until 11:30 AM',
+      body: 'What was it for?',
+      url: `/day/${DAY}?event=${at('10:00')}`,
+    },
+  ]);
+  report('11:40');
+  expect(await nudge('11:40')).toBeNull();
+});
+
+test('no event nudge when it was filled in, worked through, or somewhere else', async () => {
+  planEvent('10:00', '10:30', 'Call');
+  report('10:35', '10:25');
+  expect(await nudge('10:35')).toBeNull();
+  report('10:35', '10:00', false);
+  expect(await nudge('10:35')).toBeNull();
+  report('10:35');
+  checkIn(db, { start: at('10:00'), end: at('10:30'), job: WIDGET, note: '' }, at('10:30'), TZ);
+  expect(await nudge('10:35')).toBeNull();
+});
+
+test('a private event is not named in a notification', async () => {
+  planEvent('10:00', '10:30', 'Doctor', true);
+  report('10:35');
+  await nudge('10:35');
+  expect(inbox[0]!.title).toBe('Private event: until 10:30 AM');
 });

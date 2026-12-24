@@ -4,6 +4,7 @@ import { resolve, sep } from 'node:path';
 import { createRequestHandler } from 'react-router';
 
 import { assistant } from './src/assistant.server.ts';
+import { calendars } from './src/calendars.server.ts';
 import { config } from './src/config.server.ts';
 import { db } from './src/db.server.ts';
 import { everyMinute } from './src/every-minute.ts';
@@ -55,6 +56,10 @@ const server = Bun.serve({
 });
 startNudges(db, webPush(db, config.publicBaseUrl), config.timezone);
 everyMinute('Removing old stills', () => stills.removeOld(Date.now()));
+if (calendars) {
+  const reader = calendars;
+  everyMinute('Reading calendars', () => reader.readDue(Date.now()));
+}
 if (assistant) {
   const helper = assistant;
   everyMinute('Sorting activity', () => runAutoSort(db, helper, timesheet, Date.now(), config.timezone));
