@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { type Page, expect, test } from '@playwright/test';
 
 import { appEnv, claudeUrl, keylessEnv } from '../playwright.config.ts';
+import { atClock, workDateOf } from '../src/time.ts';
 
 const DAY = '2026-01-13';
 const WIDGET = 'Acme:Widget';
@@ -189,7 +190,7 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   await request.post(`${claudeUrl}/next`, { data: { reply } });
   await food.getByRole('button', { name: 'Add food' }).click();
   const chooser = page.waitForEvent('filechooser');
-  await sheet.getByRole('button', { name: 'Add photo' }).click();
+  await sheet.getByRole('button', { name: 'Take photo' }).click();
   await (await chooser).setFiles('public/icons/icon-512.png');
   await expect(sheet.getByRole('img', { name: 'What you ate' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Estimate calories' }).click();
@@ -278,6 +279,48 @@ test('checking in for a while, then finishing early', async ({ page }) => {
   await page.getByRole('button', { name: 'Not work' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('status')).toBeHidden();
+});
+
+test('camera stills in a gap', async ({ page, request, playwright }) => {
+  // Stills only last a few days, so this one is about yesterday.
+  const day = workDateOf(Date.now() - 24 * 3_600_000, appEnv.TIMEZONE);
+  const time = (hhmm: string) => atClock(day, hhmm, appEnv.TIMEZONE)!;
+  const iso = (hhmm: string) => new Date(time(hhmm)).toISOString();
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['stills'])}` };
+  const spans = [
+    { kind: 'place', start: iso('09:00'), end: iso('11:00'), label: 'Office', workplace: true },
+    { kind: 'activity', start: iso('09:00'), end: iso('10:00'), label: 'assembly', job: WIDGET },
+  ];
+  const send = async () => (await request.put(`/api/ingest/${day}`, { data: { spans, lines: [] }, headers })).json();
+  expect((await send()).gaps).toEqual([{ start: time('10:00'), end: time('11:00'), stills: [] }]);
+
+  await signIn(page);
+  const data = await page.screenshot({ type: 'jpeg' });
+  const still = (at: number) => `/api/ingest/${day}/stills/${at}`;
+  expect((await request.put(still(time('10:20')), { data })).status()).toBe(401);
+  expect((await request.put(still(time('10:20') - 48 * 3_600_000), { data, headers })).status()).toBe(404);
+  expect((await request.put(still(time('10:20')), { data: 'text', headers })).status()).toBe(400);
+  for (const t of ['09:30', '10:20', '10:40']) {
+    expect((await request.put(still(time(t)), { data, headers })).status()).toBe(204);
+  }
+  expect((await send()).gaps[0].stills).toEqual([time('10:20'), time('10:40')]);
+
+  await page.goto(`/day/${day}`);
+  await page.getByRole('button', { name: /10:00–11:00 AM Gap/ }).click();
+  const pictures = page.getByRole('list', { name: 'Camera pictures' });
+  await expect(pictures.getByRole('listitem')).toHaveText(['10:20 AM', '10:40 AM']);
+  const first = pictures.getByAltText('The camera at 10:20 AM');
+  await expect.poll(() => first.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/stills.png' });
+
+  // The token that sends them can't open them, and neither can anyone signed out.
+  const path = `/day/${day}/still/${time('10:20')}`;
+  const opened = await page.request.get(path);
+  expect([opened.status(), opened.headers()['cache-control']]).toEqual([200, 'private, no-store']);
+  const stranger = await playwright.request.newContext({ baseURL: appEnv.PUBLIC_BASE_URL, extraHTTPHeaders: headers });
+  expect((await stranger.get(path, { maxRedirects: 0 })).status()).toBe(302);
+  await stranger.dispose();
 });
 
 test('it can be installed, and says when it is offline', async ({ page, context, request }) => {

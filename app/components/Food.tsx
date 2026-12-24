@@ -177,12 +177,13 @@ function FoodForm({
         <>
           {photo && <img className="photo" src={photo.url} alt="What you ate" />}
           <Group>
-            {/* Named types, so an iPhone hands over a JPEG and not a HEIC. */}
+            {/* Opens a phone's back camera. Named types, so an iPhone hands over a JPEG and not a HEIC. */}
             <FileTrigger
+              defaultCamera="environment"
               acceptedFileTypes={['image/jpeg', 'image/png', 'image/webp']}
               onSelect={files => void choose(files?.[0])}
             >
-              <AriaButton className="choose">{photo ? 'Change photo' : 'Add photo'}</AriaButton>
+              <AriaButton className="choose">{photo ? 'Retake photo' : 'Take photo'}</AriaButton>
             </FileTrigger>
             <Button variant="default" loading={asking} disabled={!words.trim() && !photo} onClick={askForEstimate}>
               Estimate calories

@@ -8,10 +8,12 @@ export default [
   route('day/:date/fill', 'routes/day.fill.ts'),
   route('day/:date/food', 'routes/day.food.ts'),
   route('day/:date/sort', 'routes/day.sort.ts'),
+  route('day/:date/still/:at', 'routes/day.still.ts'),
   route('signin', 'routes/signin.tsx'),
   route('setup', 'routes/setup.tsx'),
   route('api/auth/*', 'routes/api.auth.ts'),
   route('api/ingest/:date', 'routes/api.ingest.ts'),
+  route('api/ingest/:date/stills/:at', 'routes/api.ingest.still.ts'),
   route('health', 'routes/health.ts'),
   route('manifest.webmanifest', 'routes/manifest.ts'),
 ] satisfies RouteConfig;

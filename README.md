@@ -6,7 +6,7 @@ recorded, next to a line of where it happened, and highlights the gaps. Say what
 
 ## How a day gets here
 
-A computer sends each day's evidence, already judged, with a token that can do nothing else:
+A computer sends each day's evidence, already judged, with a token that can only send:
 
     PUT /api/ingest/2026-01-13    Authorization: Bearer bfi_…
 
@@ -15,6 +15,15 @@ lines already sent. A day runs from 6 AM to 6 AM.
 
 When work was also recorded during something you filled in, the timeline says so. A few prompts from a phone can look like
 an hour at the computer, so Daybook flags the overlap and leaves the hours to you. Under 10 minutes isn't flagged.
+
+The answer to that request lists the gaps left. To help you remember what one was, the computer can add camera stills to
+it, each at the time it was taken, in milliseconds:
+
+    PUT /api/ingest/2026-01-13/stills/1768338000000    Content-Type: image/jpeg
+
+They show when you tap the gap. Other people may be in them, so only you can open them, they're never sent to Claude, and
+they're deleted after four days. They're files in a folder named after the database with `-stills` added, so a backup of
+the database doesn't keep them. Leave that folder out of other backups.
 
 A day still under way can be sent every few minutes with `coveredTo`, the time up to which it's complete. Then Daybook
 can nudge.
@@ -79,6 +88,7 @@ headless Chromium, with stand-ins for LibreHours and Claude).
 - `src/assistant/`: the `Assistant` interface and its one backend, Claude.
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
+- `src/stills.ts`: camera stills, and forgetting them.
 - `src/sorting.ts`: which job live activity is probably for.
 - `src/timesheet/`: the `Timesheet` interface and its one backend, LibreHours' agent API.
 - `src/auth.server.ts`: passkeys only. A new one needs a live setup link or a session.

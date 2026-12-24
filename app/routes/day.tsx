@@ -11,6 +11,7 @@ import { db } from '../../src/db.server.ts';
 import { readMeals, usualMeals } from '../../src/meals.ts';
 import { Refused } from '../../src/refused.ts';
 import { readSorting, sortsByItself } from '../../src/sorting.ts';
+import { stills } from '../../src/stills.server.ts';
 import { clock24, formatDate, isWorkDate, workDateOf } from '../../src/time.ts';
 import { timesheet } from '../../src/timesheet.server.ts';
 import { TimesheetError } from '../../src/timesheet/types.ts';
@@ -27,8 +28,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const day = isWorkDate(params.date) ? readDay(db, params.date) : null;
   if (!day) throw new Response('No such day', { status: 404 });
   const now = Date.now();
+  const { timeline } = day;
   return {
     day,
+    pictures: timeline ? await stills.between(timeline.start, timeline.end, now) : [],
     meals: readMeals(db, day.workDate, config.timezone),
     usual: usualMeals(db, now),
     /** Null on any day but today. */
@@ -88,6 +91,7 @@ export default function Day({ loaderData }: Route.ComponentProps) {
 
 function DayPage({
   day,
+  pictures,
   meals,
   usual,
   clock,
@@ -182,6 +186,7 @@ function DayPage({
       </div>
       <AnswerSheet
         target={target}
+        pictures={pictures}
         dayJobs={day.lines.map(l => l.job)}
         workDate={day.workDate}
         timezone={timezone}

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
 
 import type { DayView } from '../../src/days.ts';
-import { formatRange } from '../../src/time.ts';
+import { formatRange, formatTime } from '../../src/time.ts';
 import { type Mark, jobName, quarterHours } from '../../src/timeline.ts';
 import type { Result } from '../routes/day.tsx';
 import { JobPicker } from './JobPicker.tsx';
@@ -19,6 +19,8 @@ export interface Target {
 
 interface Props {
   dayJobs: string[];
+  /** When each camera still of the day was taken. */
+  pictures: number[];
   workDate: string;
   timezone: string;
   onClose: () => void;
@@ -40,7 +42,7 @@ export function AnswerSheet({ target, ...props }: Props & { target: Target | nul
   );
 }
 
-function AnswerForm({ target, dayJobs, workDate, onClose }: Props & { target: Target }) {
+function AnswerForm({ target, dayJobs, pictures, workDate, timezone, onClose }: Props & { target: Target }) {
   const { answer } = target;
   const [job, setJob] = useState<string | null>(answer?.job ?? null);
   const [hours, setHours] = useState(answer?.job ? answer.hours : quarterHours(target.end - target.start));
@@ -50,6 +52,7 @@ function AnswerForm({ target, dayJobs, workDate, onClose }: Props & { target: Ta
     if (save.state === 'idle' && save.data?.error === null) onClose();
   }, [save.state, save.data, onClose]);
 
+  const seen = pictures.filter(t => t >= target.start && t < target.end);
   const submit = (values: Record<string, string | number>) =>
     save.submit({ start: target.start, end: target.end, ...values }, { method: 'post' });
   const busy = save.state !== 'idle';
@@ -65,6 +68,16 @@ function AnswerForm({ target, dayJobs, workDate, onClose }: Props & { target: Ta
           ))}
           Both count toward the day. If that's too much, lower the hours here or on the other job.
         </Alert>
+      )}
+      {seen.length > 0 && (
+        <ul className="stills" aria-label="Camera pictures" tabIndex={0}>
+          {seen.map(t => (
+            <li key={t}>
+              <img src={`/day/${workDate}/still/${t}`} alt={`The camera at ${formatTime(t, timezone)}`} />
+              <time>{formatTime(t, timezone)}</time>
+            </li>
+          ))}
+        </ul>
       )}
       <JobPicker value={job} dayJobs={dayJobs} workDate={workDate} onChange={setJob} />
       <HoursField value={hours} min={0.25} onChange={setHours} />

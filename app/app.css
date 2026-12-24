@@ -307,6 +307,25 @@
 .clock [role='spinbutton'][data-focused] {
   background: color-mix(in srgb, var(--work) 25%, var(--page));
 }
+.stills {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+.stills li {
+  flex: 0 0 min(85%, 420px);
+}
+.stills img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--mantine-color-default-hover);
+}
 .photo {
   align-self: flex-start;
   max-width: 100%;

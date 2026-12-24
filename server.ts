@@ -10,6 +10,7 @@ import { everyMinute } from './src/every-minute.ts';
 import { startNudges } from './src/nudger.ts';
 import { webPush } from './src/push.ts';
 import { runAutoSort } from './src/sorting.ts';
+import { stills } from './src/stills.server.ts';
 import { timesheet } from './src/timesheet.server.ts';
 
 const CLIENT = resolve('build/client');
@@ -53,6 +54,7 @@ const server = Bun.serve({
   },
 });
 startNudges(db, webPush(db, config.publicBaseUrl), config.timezone);
+everyMinute('Removing old stills', () => stills.removeOld(Date.now()));
 if (assistant) {
   const helper = assistant;
   everyMinute('Sorting activity', () => runAutoSort(db, helper, timesheet, Date.now(), config.timezone));
