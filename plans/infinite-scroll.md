@@ -23,6 +23,6 @@
 
 - [x] Feed, sticky headings, bar, and gap jumps
 - [x] Tests and README
-- [ ] Push and deploy
+- [x] Push and deploy (`a3fd088`)
 - [ ] Owner tries it on an iPhone: a hard flick upward while days load is what headless Chromium can't show
 - [ ] Copy review of the new words, along with the ones in `google-calendar.md`. The reviewer's quota resets on 2026-12-26.
