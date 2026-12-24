@@ -160,6 +160,14 @@
 .mark-gap .pick {
   background: color-mix(in srgb, var(--gap) 20%, var(--page));
 }
+.also {
+  display: block;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--gap) 20%, var(--page));
+}
 .mark-gap time {
   color: inherit;
 }

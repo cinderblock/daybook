@@ -13,6 +13,9 @@ A computer sends each day's evidence, already judged, with a token that can do n
 `Evidence` in `src/days.ts` is the format. Sending a day again replaces its evidence and keeps answers, hand edits, and
 lines already sent. A day runs from 6 AM to 6 AM.
 
+When work was also recorded during something you filled in, the timeline says so. A few prompts from a phone can look like
+an hour at the computer, so Daybook flags the overlap and leaves the hours to you. Under 10 minutes isn't flagged.
+
 A day still under way can be sent every few minutes with `coveredTo`, the time up to which it's complete. Then Daybook
 can nudge.
 

@@ -148,7 +148,7 @@ function DayPage({
               live={day.live}
               onPick={mark => {
                 const answer = day.answers.find(a => a.start === mark.start && mark.kind === 'answer') ?? null;
-                setTarget({ start: mark.start, end: mark.end!, answer });
+                setTarget({ start: mark.start, end: mark.end!, answer, also: mark.also ?? [] });
               }}
             />
           ) : (

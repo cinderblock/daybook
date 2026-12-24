@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 
 import { MINUTE, formatRange, formatTime } from '../../src/time.ts';
-import type { Mark, Timeline as Data } from '../../src/timeline.ts';
+import { type Mark, type Timeline as Data, jobName } from '../../src/timeline.ts';
 
 const PX_PER_MINUTE = 2;
 const LABEL_SPACE = 3;
@@ -90,6 +90,11 @@ function MarkLabel({ mark, timezone, onPick }: { mark: Mark; timezone: string; o
     return (
       <Button className="pick" onPress={() => onPick(mark)}>
         {time} {mark.text} <u>Change</u>
+        {mark.also?.map(a => (
+          <span key={a.job} className="also">
+            Also recorded: {jobName(a.job)}, {a.minutes} min
+          </span>
+        ))}
       </Button>
     );
   }

@@ -37,6 +37,8 @@ export interface Mark {
   end: number | null;
   kind: 'work' | 'personal' | 'gap' | 'answer' | 'place';
   text: string;
+  /** On an answer: jobs with recorded work in the same time, whose hours count as well. */
+  also?: { job: string; minutes: number }[];
 }
 export interface Timeline {
   start: number;
@@ -52,9 +54,11 @@ export const MIN_GAP = 10 * MINUTE;
 const BRIDGE = 6 * MINUTE;
 const PADDING = 6 * MINUTE;
 const MAX_LABELS = 3;
+/** One prompt can be recorded as ten minutes. Less than that is the tail of work from just before the answer. */
+const MIN_OVERLAP = 10;
 
 const floor = (t: number) => Math.floor(t / MINUTE) * MINUTE;
-const jobName = (job: string) => job.slice(job.lastIndexOf(':') + 1);
+export const jobName = (job: string) => job.slice(job.lastIndexOf(':') + 1);
 const overlap = (a: { start: number; end: number }, b: { start: number; end: number }) =>
   Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 
@@ -91,6 +95,7 @@ export function buildTimeline(spans: SpanIn[], answers: AnswerIn[]): Timeline | 
     end: a.end,
     kind: 'answer',
     text: a.job ? [jobName(a.job), a.note].filter(Boolean).join(': ') : ['Not work', a.note].filter(Boolean).join(': '),
+    also: alsoRecorded(activity, a),
   }));
   for (const s of segments) if (s.state === 'gap') marks.push({ start: s.start, end: s.end, kind: 'gap', text: '' });
 
@@ -128,6 +133,22 @@ export function buildTimeline(spans: SpanIn[], answers: AnswerIn[]): Timeline | 
   // Arriving comes before what happened there.
   marks.sort((a, b) => a.start - b.start || (a.end === null ? -1 : 0) - (b.end === null ? -1 : 0));
   return { start, end, segments, places, marks };
+}
+
+/** Work recorded during an answer, by job. Stretches that overlap count once. */
+function alsoRecorded(activity: SpanIn[], block: { start: number; end: number }): { job: string; minutes: number }[] {
+  const time = new Map<string, { total: number; to: number }>();
+  for (const s of activity.toSorted((a, b) => a.start - b.start)) {
+    if (!s.job) continue;
+    const seen = time.get(s.job) ?? { total: 0, to: block.start };
+    const to = Math.min(s.end, block.end);
+    const added = Math.max(0, to - Math.max(s.start, seen.to));
+    time.set(s.job, { total: seen.total + added, to: Math.max(seen.to, to) });
+  }
+  return [...time]
+    .map(([job, { total }]) => ({ job, minutes: Math.round(total / MINUTE) }))
+    .filter(x => x.minutes >= MIN_OVERLAP)
+    .sort((a, b) => b.minutes - a.minutes);
 }
 
 function bridge(segments: Segment[]): { start: number; end: number }[] {

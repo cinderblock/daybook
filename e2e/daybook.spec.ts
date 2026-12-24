@@ -144,6 +144,23 @@ test('filling a day in from plain words', async ({ page, request }) => {
   await request.post(`${claudeUrl}/next`, { data: { status: 400 } });
   await page.getByRole('button', { name: 'Suggest blocks' }).click();
   await expect(page.getByRole('alert')).toContainText('Claude refused the request');
+
+  // Computer work that turns up later inside an answer is flagged, and the hours can be lowered there.
+  const on = (hhmm: string) => at(hhmm).replace(DAY, day);
+  const prompts = { kind: 'activity', start: on('09:30'), end: on('09:50'), label: 'prompts', job: WIDGET };
+  const more = { ...moved, spans: [...moved.spans, prompts] };
+  expect((await request.put(`/api/ingest/${day}`, { data: more, headers })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText('Also recorded: Widget, 20 min')).toBeVisible();
+  await page.screenshot({ path: 'test-results/overlap.png', fullPage: true });
+  await page.getByRole('button', { name: /9:00–10:00 AM.*Also recorded/ }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Widget, 20 min')).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/overlap-sheet.png' });
+  await sheet.getByRole('button', { name: /Decrease/ }).click();
+  await sheet.getByRole('button', { name: 'Add 0.75 h' }).click();
+  await expect(page.getByText('2.25 h', { exact: true }).first()).toBeVisible();
 });
 
 test('food by hand, by photo, by receipt, and the usual', async ({ page, request }) => {

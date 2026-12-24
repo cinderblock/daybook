@@ -4,7 +4,7 @@ import { useFetcher } from 'react-router';
 
 import type { DayView } from '../../src/days.ts';
 import { formatRange } from '../../src/time.ts';
-import { quarterHours } from '../../src/timeline.ts';
+import { type Mark, jobName, quarterHours } from '../../src/timeline.ts';
 import type { Result } from '../routes/day.tsx';
 import { JobPicker } from './JobPicker.tsx';
 import { HoursField, NoteField } from './fields.tsx';
@@ -13,6 +13,8 @@ export interface Target {
   start: number;
   end: number;
   answer: DayView['answers'][number] | null;
+  /** Work recorded in the same time. */
+  also: NonNullable<Mark['also']>;
 }
 
 interface Props {
@@ -54,6 +56,16 @@ function AnswerForm({ target, dayJobs, workDate, onClose }: Props & { target: Ta
 
   return (
     <Stack>
+      {target.also.length > 0 && (
+        <Alert color="yellow" title="Also recorded in this time">
+          {target.also.map(a => (
+            <div key={a.job}>
+              {jobName(a.job)}, {a.minutes} min
+            </div>
+          ))}
+          Both count toward the day. If that's too much, lower the hours here or on the other job.
+        </Alert>
+      )}
       <JobPicker value={job} dayJobs={dayJobs} workDate={workDate} onChange={setJob} />
       <HoursField value={hours} min={0.25} onChange={setHours} />
       <NoteField value={note} max={500} onChange={setNote} />

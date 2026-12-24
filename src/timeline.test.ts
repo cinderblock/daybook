@@ -48,6 +48,25 @@ test('an answer fills its gap, as work or not', () => {
   expect(buildTimeline(office, [{ ...gap, job: null }])!.segments[1]!.state).toBe('personal');
 });
 
+test('an answer says what else was recorded then', () => {
+  const answer = { start: T, end: T + 60 * MINUTE, job: 'Acme:Repair', note: '' };
+  const also = (...spans: SpanIn[]) => buildTimeline(spans, [answer])!.marks.find(m => m.kind === 'answer')!.also;
+  // Overlapping stretches count once, and only the part inside the answer counts.
+  expect(
+    also(
+      span('activity', 10, 30, 'a', 'Acme:Website'),
+      span('activity', 20, 35, 'b', 'Acme:Website'),
+      span('activity', 50, 90, 'c', 'Acme:Repair'),
+      span('activity', 0, 60, 'music'),
+    ),
+  ).toEqual([
+    { job: 'Acme:Website', minutes: 25 },
+    { job: 'Acme:Repair', minutes: 10 },
+  ]);
+  // The tail of work from just before isn't worth a flag.
+  expect(also(span('activity', -30, 9, 'a', 'Acme:Website'))).toEqual([]);
+});
+
 test('work wins a minute it shares with something personal', () => {
   const t = buildTimeline([span('activity', 0, 30, 'x', null), span('activity', 10, 20, 'y', 'J')], [])!;
   expect(t.segments.map(s => s.state)).toEqual(['none', 'personal', 'work', 'personal', 'none']);
