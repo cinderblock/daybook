@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { appEnv, claudeUrl, googleUrl, keylessEnv } from '../playwright.config.ts';
 import { googleEvent } from '../src/testing/fake-google.ts';
@@ -26,6 +26,11 @@ const cli = (script: string, args: string[] = [], env = appEnv) =>
     encoding: 'utf8',
     env: { ...process.env, ...env },
   }).split(/\r?\n/)[0]!;
+
+/** One day of the feed. */
+const dayIn = (page: Page, date: string) => page.getByRole('region', { name: date });
+/** On a phone, a day's hours and food are folded away. */
+const unfold = (day: Locator) => day.getByRole('button', { name: /^Hours and food/ }).click();
 
 async function signIn(page: Page, env = appEnv) {
   await withPasskeys(page);
@@ -92,6 +97,7 @@ test('from a setup link to hours in LibreHours', async ({ page, request }) => {
   await sheet.getByRole('button', { name: 'Not work' }).click();
   await expect(page.getByText('2.25 h', { exact: true }).first()).toBeVisible();
 
+  await unfold(dayIn(page, DAY));
   await page.getByRole('button', { name: `Edit ${WIDGET}` }).click();
   await sheet.getByRole('button', { name: /Increase/ }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
@@ -120,7 +126,9 @@ test('filling a day in from plain words', async ({ page, request }) => {
   expect((await request.put(`/api/ingest/${day}`, { data: moved, headers })).status()).toBe(200);
   await signIn(page);
   await page.goto(`/day/${day}`);
-  await expect(page.getByText('1.5 h, 2 gaps to fill')).toBeVisible();
+  const shown = dayIn(page, day);
+  await expect(shown.getByText('1.5 h, 2 gaps to fill')).toBeVisible();
+  await page.getByRole('button', { name: 'What happened?' }).click();
 
   const reply = {
     blocks: [
@@ -135,9 +143,9 @@ test('filling a day in from plain words', async ({ page, request }) => {
   await expect(page.getByText('Fixed the printer', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/fill.png', fullPage: true });
   await page.getByRole('button', { name: 'Add 9:00–10:00 AM' }).click();
-  await expect(page.getByText('2.5 h, 1 gap to fill')).toBeVisible();
+  await expect(shown.getByText('2.5 h, 1 gap to fill')).toBeVisible();
   await page.getByRole('button', { name: 'Add 11:40 AM–1:00 PM' }).click();
-  await expect(page.getByText('Not work: Lunch')).toBeVisible();
+  await expect(shown.getByText('Not work: Lunch')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Added' })).toHaveCount(2);
 
   await request.post(`${claudeUrl}/next`, { data: { reply: { blocks: [], question: 'Which job was that?' } } });
@@ -162,7 +170,7 @@ test('filling a day in from plain words', async ({ page, request }) => {
   await page.screenshot({ path: 'test-results/overlap-sheet.png' });
   await sheet.getByRole('button', { name: /Decrease/ }).click();
   await sheet.getByRole('button', { name: 'Add 0.75 h' }).click();
-  await expect(page.getByText('2.25 h', { exact: true }).first()).toBeVisible();
+  await expect(shown.getByText('2.25 h', { exact: true }).first()).toBeVisible();
 });
 
 test('food by hand, by photo, by receipt, and the usual', async ({ page, request }) => {
@@ -170,7 +178,9 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   await page.goto('/now');
   await page.getByRole('button', { name: 'Not work' }).click();
   await page.getByRole('link', { name: 'Today' }).click();
-  const food = page.getByRole('region', { name: /^Food/ });
+  const today = dayIn(page, workDateOf(Date.now(), appEnv.TIMEZONE));
+  await unfold(today);
+  let food = today.getByRole('region', { name: /^Food/ });
   const sheet = page.getByRole('dialog');
 
   await food.getByRole('button', { name: 'Add food' }).click();
@@ -213,6 +223,8 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   const sent = await request.put(`/api/ingest/${day}`, { data: { spans: [], lines: [], meals }, headers });
   expect(sent.status()).toBe(200);
   await page.goto(`/day/${day}`);
+  await unfold(dayIn(page, day));
+  food = dayIn(page, day).getByRole('region', { name: /^Food/ });
   await expect(food.getByText('No calories yet')).toBeVisible();
   await food.getByRole('button', { name: 'Edit Example Grill' }).click();
   await expect(sheet.getByLabel('What was it?')).toHaveValue('Example Grill: Burger');
@@ -229,7 +241,8 @@ test('sorting live activity into jobs', async ({ page, request }) => {
   expect((await request.put(`/api/ingest/${day}`, { data, headers })).status()).toBe(200);
   await signIn(page);
   await page.goto(`/day/${day}`);
-  const sorting = page.getByRole('region', { name: 'Activity so far' });
+  await unfold(dayIn(page, day));
+  const sorting = dayIn(page, day).getByRole('region', { name: 'Activity so far' });
   await expect(sorting.getByText('Not sorted yet')).toHaveCount(2);
   const activities = [
     { number: 1, kind: 'work', job: 1 },
@@ -247,6 +260,7 @@ test('sorting live activity into jobs', async ({ page, request }) => {
   await sorting.getByText('Sort new activity automatically').click();
   await saved;
   await page.reload();
+  await unfold(dayIn(page, day));
   await expect(sorting.getByRole('switch')).toBeChecked();
 });
 
@@ -258,8 +272,9 @@ test('without a Claude key or a Google client, their parts are hidden and the re
   await expect(page.getByRole('region', { name: 'Calendars' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Not work' }).click();
   await page.getByRole('link', { name: 'Today' }).click();
-  await expect(page.getByText('Not work', { exact: true }).last()).toBeVisible();
-  await expect(page.getByLabel('Say what happened')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Not work/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'What happened?' })).toHaveCount(0);
+  await unfold(dayIn(page, workDateOf(Date.now(), appEnv.TIMEZONE)));
   await page.getByRole('button', { name: 'Add food' }).click();
   await expect(page.getByLabel('Calories', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Estimate calories' })).toHaveCount(0);
@@ -308,7 +323,9 @@ test('camera stills in a gap', async ({ page, request, playwright }) => {
   expect((await send()).gaps[0].stills).toEqual([time('10:20'), time('10:40')]);
 
   await page.goto(`/day/${day}`);
-  await page.getByRole('button', { name: /10:00–11:00 AM Gap/ }).click();
+  await dayIn(page, day)
+    .getByRole('button', { name: /10:00–11:00 AM Gap/ })
+    .click();
   const pictures = page.getByRole('list', { name: 'Camera pictures' });
   await expect(pictures.getByRole('listitem')).toHaveText(['10:20 AM', '10:40 AM']);
   const first = pictures.getByAltText('The camera at 10:20 AM');
@@ -356,16 +373,27 @@ test('connecting a calendar, and filling a gap from an event', async ({ page, re
   await expect(section.getByRole('switch', { name: me })).toBeChecked();
   const team = section.getByRole('switch', { name: 'Team' });
   await expect(team).not.toBeChecked();
+  await section.getByRole('button', { name: `Turn all on for ${me}` }).click();
+  await expect(team).toBeChecked();
+  await section.getByRole('button', { name: `Turn all off for ${me}` }).click();
+  await expect(section.getByRole('switch', { checked: true })).toHaveCount(0);
+  await section.getByRole('button', { name: `Turn all on for ${me}` }).click();
+  await expect(team).toBeChecked();
   const saved = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/now'));
   await section.getByText('Team', { exact: true }).click();
   await saved;
+  await page.reload();
+  await expect(team).not.toBeChecked();
+  const again = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/now'));
+  await section.getByText('Team', { exact: true }).click();
+  await again;
   await page.reload();
   await expect(team).toBeChecked();
   await page.screenshot({ path: 'test-results/calendars.png', fullPage: true });
 
   // The gap is three hours, and the event says what one of them was.
   await page.goto(`/day/${day}`);
-  await expect(page.getByText('0 h, 1 gap to fill')).toBeVisible();
+  await expect(dayIn(page, day).getByText('0 h, 1 gap to fill')).toBeVisible();
   await page.screenshot({ path: 'test-results/calendar-day.png', fullPage: true });
   await page.getByRole('button', { name: /9:00 AM–12:00 PM Gap/ }).click();
   const sheet = page.getByRole('dialog');
@@ -373,23 +401,12 @@ test('connecting a calendar, and filling a gap from an event', async ({ page, re
   await sheet.getByText('All of it').click();
   await expect(sheet.getByLabel('Note')).toHaveValue('');
   await sheet.getByText('Design review').click();
-  await section.getByRole('button', { name: `Turn all on for ${me}` }).click();
-  await expect(team).toBeChecked();
-  await section.getByRole('button', { name: `Turn all off for ${me}` }).click();
-  await expect(section.getByRole('switch', { checked: true })).toHaveCount(0);
-  await section.getByRole('button', { name: `Turn all on for ${me}` }).click();
-  await expect(team).toBeChecked();
   await sheet.getByLabel('Find another job').fill('widget');
   await sheet.getByText('Widget').click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/calendar-sheet.png' });
-  await expect(team).not.toBeChecked();
-  const again = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/now'));
-  await section.getByText('Team', { exact: true }).click();
-  await again;
-  await page.reload();
   await sheet.getByRole('button', { name: 'Add 1 h' }).click();
-  await expect(page.getByText('1 h, 2 gaps to fill')).toBeVisible();
+  await expect(dayIn(page, day).getByText('1 h, 2 gaps to fill')).toBeVisible();
   await expect(page.getByRole('button', { name: /10:00–11:00 AM Widget: Design review/ })).toBeVisible();
 
   // A nudge opens an event that was somewhere else.
@@ -403,6 +420,110 @@ test('connecting a calendar, and filling a gap from an event', async ({ page, re
   await expect(section.getByRole('alert')).toContainText('nothing was connected');
   await section.getByRole('button', { name: `Disconnect ${me}` }).click();
   await expect(section.getByRole('switch')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('scrolling through days', async ({ page, request, context }) => {
+  const problems: string[] = [];
+  page.on('pageerror', e => problems.push(e.message));
+  // Long before the other tests' days, so these are the start of the feed.
+  const days = Array.from({ length: 12 }, (_, i) => `2025-03-${String(i + 10)}`);
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['feed'])}` };
+  for (const [i, day] of days.entries()) {
+    const on = (hhmm: string) => new Date(atClock(day, hhmm, appEnv.TIMEZONE)!).toISOString();
+    const spans = [
+      { kind: 'place', start: on('09:00'), end: on('17:00'), label: 'Office', workplace: true },
+      // Only the 2nd and the 9th have a gap.
+      {
+        kind: 'activity',
+        start: on('09:00'),
+        end: on(i === 1 || i === 8 ? '15:00' : '17:00'),
+        label: 'assembly',
+        job: WIDGET,
+      },
+    ];
+    const lines = [{ job: WIDGET, hours: 6, note: '' }];
+    expect((await request.put(`/api/ingest/${day}`, { data: { spans, lines }, headers })).status()).toBe(200);
+  }
+  await signIn(page);
+  const top = (date: string) => dayIn(page, date).evaluate(d => Math.round(d.getBoundingClientRect().top));
+
+  // Days load above and below, and the one that was opened stays put.
+  await page.goto(`/day/${days[6]}`);
+  await expect(dayIn(page, days[5]!)).toBeAttached();
+  await expect(dayIn(page, days[7]!)).toBeAttached();
+  await expect(dayIn(page, days[5]!).getByText('Loading…')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(Math.abs((await top(days[6]!)) - 16)).toBeLessThanOrEqual(1);
+  expect(await dayIn(page, days[0]!).count()).toBe(0);
+  await page.screenshot({ path: 'test-results/feed.png' });
+
+  // Scrolling up reaches the first day. The address keeps up.
+  await page.mouse.move(200, 400);
+  for (let i = 0; i < 60 && !page.url().endsWith(days[0]!); i++) {
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(50);
+  }
+  await expect(page).toHaveURL(new RegExp(`/day/${days[0]}$`));
+  await expect(dayIn(page, days[0]!)).toBeVisible();
+
+  // Work goes to the day it's done on, not the one the page was opened at.
+  await page.getByRole('button', { name: 'Later day with a gap' }).click();
+  await expect(page).toHaveURL(new RegExp(`/day/${days[1]}$`));
+  await page.screenshot({ path: 'test-results/feed-jump.png' });
+  await dayIn(page, days[1]!)
+    .getByRole('button', { name: /Gap, 120 min/ })
+    .click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Not work' }).click();
+  await expect(dayIn(page, days[1]!).getByText('6 h', { exact: true }).first()).toBeVisible();
+  await expect(dayIn(page, days[6]!).getByRole('button', { name: /Not work/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Earlier day with a gap' }).click();
+  await expect(page.getByText('No earlier gaps')).toBeVisible();
+
+  // Reloading, and coming back from another page, open the day that was on screen.
+  await page.getByRole('button', { name: 'Later day with a gap' }).click();
+  await expect(page).toHaveURL(new RegExp(`/day/${days[8]}$`));
+  await page.reload();
+  await expect(dayIn(page, days[7]!)).toBeAttached();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(new RegExp(`/day/${days[8]}$`));
+  await expect(dayIn(page, days[8]!).getByRole('heading', { level: 2 })).toBeInViewport();
+  await page.getByRole('link', { name: 'Check in' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/day/${days[8]}$`));
+  await expect(dayIn(page, days[8]!).getByRole('heading', { level: 2 })).toBeInViewport();
+
+  // From far away, a jump opens the feed there.
+  await page.goto(`/day/${DAY}`);
+  await page.getByRole('button', { name: 'Send' }).first().waitFor();
+  await page.goto(`/day/${days[11]}`);
+  await page.getByRole('button', { name: 'Earlier day with a gap' }).click();
+  await expect(page).toHaveURL(new RegExp(`/day/${days[8]}$`));
+
+  // Losing the connection leaves what's here, and says which day didn't load.
+  await page.goto(`/day/${days[6]}`);
+  await expect(dayIn(page, days[5]!).getByText('Loading…')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await context.setOffline(true);
+  for (let i = 0; i < 40 && !(await page.getByRole('button', { name: /Couldn't load/ }).count()); i++) {
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(50);
+  }
+  await expect(dayIn(page, days[6]!)).toBeAttached();
+  await context.setOffline(false);
+  await page.getByRole('button', { name: /Couldn't load/ }).click();
+  await expect(page.getByRole('button', { name: /Couldn't load/ })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // More than once: whether a scroll gets in between a day appearing and the correction for it is down to timing.
+  for (const i of [8, 5, 7, 4, 8]) {
+    await page.goto(`/day/${days[i]}`);
+    await expect(dayIn(page, days[i - 1]!)).toBeAttached();
+    await page.waitForTimeout(500);
+    expect(Math.abs((await top(days[i]!)) - 16)).toBeLessThanOrEqual(1);
+  }
+  await page.screenshot({ path: 'test-results/feed-wide.png' });
   expect(problems).toEqual([]);
 });
 

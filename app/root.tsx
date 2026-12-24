@@ -42,7 +42,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <MantineProvider theme={theme} defaultColorScheme="auto">
           {children}
         </MantineProvider>
-        <ScrollRestoration />
+        {/* The feed of days finds its own place. A key that's never repeated is never restored. */}
+        <ScrollRestoration getKey={l => (l.pathname.startsWith('/day/') ? crypto.randomUUID() : l.key)} />
         <Scripts />
       </body>
     </html>

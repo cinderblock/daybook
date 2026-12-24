@@ -4,6 +4,8 @@ export default [
   index('routes/home.tsx'),
   route('now', 'routes/now.tsx'),
   route('day/:date', 'routes/day.tsx'),
+  route('day/:date/view', 'routes/day.view.ts'),
+  route('day/:date/gap', 'routes/day.gap.ts'),
   route('day/:date/jobs', 'routes/day.jobs.ts'),
   route('day/:date/fill', 'routes/day.fill.ts'),
   route('day/:date/food', 'routes/day.food.ts'),

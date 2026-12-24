@@ -64,7 +64,7 @@ function AnswerForm({ target, dayJobs, pictures, workDate, timezone, onClose }: 
 
   const seen = pictures.filter(t => t >= target.start && t < target.end);
   const submit = (values: Record<string, string | number>) =>
-    save.submit({ start, end, ...values }, { method: 'post' });
+    save.submit({ start, end, ...values }, { method: 'post', action: `/day/${workDate}` });
   const pick = (index: number) => {
     const next = target.events[index] ?? target;
     setPicked(index);

@@ -9,18 +9,139 @@
 .page {
   padding-block: max(16px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-bottom));
 }
+
+/* The feed of days. One line runs down the left of all of them. */
+:root {
+  --head: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+.feed {
+  overflow-anchor: none;
+}
+.day {
+  position: relative;
+  padding-bottom: 32px;
+}
+.day::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 12px;
+  background: light-dark(#eeeeec, #333331);
+}
+/* Tall enough that even a short last day can reach the top, and clear of the bar. */
+.day:last-child {
+  min-height: 100dvh;
+  padding-bottom: 96px;
+}
+.day-head {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(var(--head) + var(--safe-top));
+  margin-left: 12px;
+  padding: calc(6px + var(--safe-top)) 0 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
+}
+.day-head small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.day-alerts,
+.details,
+.empty {
+  margin-left: 24px;
+}
+.day-alerts > * {
+  margin-top: 12px;
+}
+.unfold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.unfold i {
+  margin-left: auto;
+  font-size: 20px;
+  font-style: normal;
+}
+.unfold[data-focus-visible] {
+  outline: 2px solid var(--work);
+  outline-offset: 2px;
+}
+.folded > * {
+  margin-bottom: 24px;
+}
+@media (max-width: 61.99em) {
+  .folded:not([data-open]) {
+    display: none;
+  }
+}
+.bar {
+  position: fixed;
+  z-index: 20;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--page);
+}
+.bar-buttons {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+.bar-note:not(:empty) {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 16px);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--mantine-color-text);
+  color: var(--page);
+  font-size: 14px;
+  white-space: nowrap;
+}
 .columns {
   display: grid;
-  gap: 32px;
+  gap: 12px;
 }
 @media (min-width: 62em) {
   .columns {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 32px;
     align-items: start;
+    padding-top: 16px;
   }
-  .columns > :last-child {
+  .when {
+    grid-area: 1 / 1;
+  }
+  .details {
+    grid-area: 1 / 2;
     position: sticky;
-    top: 16px;
+    top: calc(var(--head) + var(--safe-top) + 16px);
+    margin-left: 0;
+  }
+  .unfold {
+    display: none;
   }
 }
 .sr-only {
@@ -36,7 +157,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  margin: 0 0 16px;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-size: 14px;
@@ -67,9 +188,6 @@
 .recorded {
   left: 0;
   width: 12px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: light-dark(#eeeeec, #333331);
 }
 .where {
   left: 20px;
@@ -84,7 +202,7 @@
 .where span {
   writing-mode: vertical-rl;
   position: sticky;
-  top: 8px;
+  top: calc(var(--head) + var(--safe-top) + 8px);
   height: fit-content;
   padding-top: 6px;
   font-size: 12px;
@@ -290,7 +408,6 @@
 
 /* Food */
 .food {
-  margin-bottom: 24px;
   max-width: 560px;
 }
 .field .clock {
@@ -338,9 +455,6 @@
 }
 
 /* Sorting */
-.sorting {
-  margin-top: 32px;
-}
 .switch {
   display: flex;
   align-items: center;

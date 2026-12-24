@@ -1,8 +1,15 @@
 # Daybook
 
-A private, single-person app for the time that went unrecorded. It shows a day as one vertical line of what was
-recorded, next to a line of where it happened, and highlights the gaps. Say what a gap was, then send the hours to
-[LibreHours](https://github.com/cinderblock/LibreHours) as drafts. LibreHours stays the system of record: submitting, approvals, and accounting happen there.
+A private, single-person app for the time that went unrecorded. It shows your days in one long scroll, as a vertical
+line of what was recorded next to a line of where it happened, and highlights the gaps. Say what a gap was, then send
+the hours to [LibreHours](https://github.com/cinderblock/LibreHours) as drafts. LibreHours stays the system of record:
+submitting, approvals, and accounting happen there.
+
+## Scrolling through days
+
+It opens at the latest day, and earlier ones load as you scroll up. The quiet ends of a day are trimmed. The heading of
+the day you're looking at stays at the top, with its hours, gaps, and Send button. The address follows along, so a reload
+opens the same day. The arrows jump to the nearest day that still has a gap.
 
 ## How a day gets here
 
@@ -38,8 +45,9 @@ database.
 
 ## Food
 
-The day page keeps what you ate, with calories. What you eat most is one tap. A publisher can send `meals` from receipts
-with the day, each with a `key`: it arrives once, and one you remove stays removed. Food never goes to LibreHours.
+Each day keeps what you ate, with calories, under “Hours and food”. What you eat most is one tap. A publisher can send
+`meals` from receipts with the day, each with a `key`: it arrives once, and one you remove stays removed. Food never
+goes to LibreHours.
 
 ## Calendars (optional)
 
@@ -63,10 +71,11 @@ app. The keys to connected accounts are encrypted with `AUTH_SECRET`, so changin
 
 ## Claude (optional)
 
-With `ANTHROPIC_API_KEY` set, a box on the day page and `/now` takes plain words, such as "lunch till 1:30, then fixed
-the printer", and proposes blocks of time. Nothing is saved until you add a block. Claude is sent the words, the date and
-time, your job names, and that day's timeline: times, activity names, jobs, place names, notes you've filled in, and the
-titles and times of calendar events, except private ones. It never sees coordinates.
+With `ANTHROPIC_API_KEY` set, a box on `/now`, and under “What happened?” for the day you're looking at, takes plain
+words, such as "lunch till 1:30, then fixed the printer", and proposes blocks of time. Nothing is saved until you add a
+block. Claude is sent the words, the date and time, your job names, and that day's timeline: times, activity names,
+jobs, place names, notes you've filled in, and the titles and times of calendar events, except private ones. It never
+sees coordinates.
 
 It also estimates calories from words, a photo, or both, and is sent only those. The browser redraws the photo smaller
 first, which drops where it was taken, and Daybook doesn't keep it.
@@ -102,6 +111,7 @@ headless Chromium, with stand-ins for LibreHours, Claude, and Google).
 
 ## Where things are
 
+- `app/components/Feed.tsx`: the scroll of days: loading them, and holding your place. `Day.tsx` is one of them.
 - `src/timeline.ts`: turns spans into the two lines, the gaps, and the labels. Pure.
 - `src/days.ts`: publishing, answering, editing, and sending a day.
 - `src/nudge.ts`: when to nudge. Pure. `src/nudger.ts` checks every minute, and `src/push.ts` delivers.

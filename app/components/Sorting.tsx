@@ -1,5 +1,5 @@
 import { Alert, Button, Drawer, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Switch } from 'react-aria-components';
 import { useFetcher } from 'react-router';
 
@@ -13,12 +13,13 @@ export function Sorting({ workDate, items, auto }: { workDate: string; items: So
   const sort = useFetcher<SortResult>();
   const flip = useFetcher<SortResult>();
   const action = `/day/${workDate}/sort`;
+  const heading = useId();
   const jobs = [...new Set(items.flatMap(i => i.job ?? []))];
   const on = flip.formData ? flip.formData.get('on') === 'true' : auto;
 
   return (
-    <section className="sorting" aria-labelledby="sorting">
-      <Title order={2} size="h4" id="sorting">
+    <section className="sorting" aria-labelledby={heading}>
+      <Title order={3} size="h5" id={heading}>
         Activity so far
       </Title>
       <Text size="sm" c="dimmed">

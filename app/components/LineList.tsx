@@ -7,7 +7,15 @@ import type { Result } from '../routes/day.tsx';
 import { JobName } from './JobPicker.tsx';
 import { HoursField, NoteField } from './fields.tsx';
 
-export function LineList({ lines, timesheetUrl }: { lines: LineView[]; timesheetUrl: string }) {
+export function LineList({
+  workDate,
+  lines,
+  timesheetUrl,
+}: {
+  workDate: string;
+  lines: LineView[];
+  timesheetUrl: string;
+}) {
   const [editing, setEditing] = useState<LineView | null>(null);
   if (lines.length === 0) return <Text>No hours yet.</Text>;
   return (
@@ -48,13 +56,13 @@ export function LineList({ lines, timesheetUrl }: { lines: LineView[]; timesheet
         closeButtonProps={{ 'aria-label': 'Close' }}
         classNames={{ content: 'sheet' }}
       >
-        {editing && <LineForm key={editing.id} line={editing} onClose={() => setEditing(null)} />}
+        {editing && <LineForm key={editing.id} workDate={workDate} line={editing} onClose={() => setEditing(null)} />}
       </Drawer>
     </>
   );
 }
 
-function LineForm({ line, onClose }: { line: LineView; onClose: () => void }) {
+function LineForm({ workDate, line, onClose }: { workDate: string; line: LineView; onClose: () => void }) {
   const [hours, setHours] = useState(line.hours);
   const [note, setNote] = useState(line.note);
   const save = useFetcher<Result>();
@@ -73,7 +81,9 @@ function LineForm({ line, onClose }: { line: LineView; onClose: () => void }) {
       <Group>
         <Button
           loading={save.state !== 'idle'}
-          onClick={() => save.submit({ intent: 'line', id: line.id, hours, note }, { method: 'post' })}
+          onClick={() =>
+            save.submit({ intent: 'line', id: line.id, hours, note }, { method: 'post', action: `/day/${workDate}` })
+          }
         >
           {hours === 0 ? 'Leave this off' : 'Save'}
         </Button>

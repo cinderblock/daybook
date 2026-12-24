@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { type Db, openDb } from './db/index.ts';
-import { Evidence, answerGap, clearAnswer, editLine, publishDay, readDay, sendDay } from './days.ts';
+import { Evidence, answerGap, clearAnswer, editLine, nearestGap, publishDay, readDay, sendDay } from './days.ts';
 import { createSecret, isLiveSecret, spendSecret } from './secrets.ts';
 import { FakeLibreHours } from './testing/fake-librehours.ts';
 import { formatRange, workDateOf } from './time.ts';
@@ -48,6 +48,17 @@ test('an answer adds to its job, moves when changed, and goes when cleared', () 
   expect(line(ADMIN)!.hours).toBe(0.5);
   clearAnswer(db, DAY, gap('').start);
   expect(line(ADMIN)).toBeUndefined();
+});
+
+test('the nearest gap skips days that are filled in', () => {
+  const on = (date: string) =>
+    Evidence.parse(JSON.parse(JSON.stringify({ ...evidence(), lines: [] }).replaceAll(DAY, date)));
+  publishDay(db, '2026-01-10', on('2026-01-10'), TZ);
+  publishDay(db, '2026-01-14', Evidence.parse({ spans: [], lines: [] }), TZ);
+  expect(nearestGap(db, '2026-01-14', 'earlier')).toBe(DAY);
+  answerGap(db, DAY, gap(''));
+  expect(nearestGap(db, '2026-01-14', 'earlier')).toBe('2026-01-10');
+  expect(nearestGap(db, '2026-01-10', 'later')).toBeNull();
 });
 
 test('new evidence keeps answers and hand edits', () => {

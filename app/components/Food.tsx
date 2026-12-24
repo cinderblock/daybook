@@ -1,5 +1,5 @@
 import { Alert, Button, Drawer, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button as AriaButton, FileTrigger, Label, TextArea, TextField } from 'react-aria-components';
 import { useFetcher } from 'react-router';
 
@@ -28,11 +28,12 @@ export function Food({ workDate, meals, usual, clock, timezone, hasAssistant }: 
   const [draft, setDraft] = useState<Draft | null>(null);
   const quick = useFetcher<FoodResult>();
   const action = `/day/${workDate}/food`;
+  const heading = useId();
   const known = meals.filter(m => m.calories !== null);
 
   return (
-    <section className="food" aria-labelledby="food">
-      <Title order={2} size="h4" id="food">
+    <section className="food" aria-labelledby={heading}>
+      <Title order={3} size="h5" id={heading}>
         Food{known.length > 0 && `, ${kcal(known.reduce((sum, m) => sum + m.calories!, 0))}`}
       </Title>
       <ul className="lines">

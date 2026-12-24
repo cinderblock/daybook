@@ -189,6 +189,19 @@ export function readDay(db: Db, workDate: string, now = Date.now()): DayView | n
   };
 }
 
+/** The closest day on one side of this one that still has a gap to fill. */
+export function nearestGap(db: Db, workDate: string, toward: 'earlier' | 'later', now = Date.now()): string | null {
+  const earlier = toward === 'earlier';
+  // Only time at a workplace can be a gap.
+  const days = db
+    .selectDistinct({ d: span.workDate })
+    .from(span)
+    .where(and(eq(span.workplace, true), (earlier ? lt : gt)(span.workDate, workDate)))
+    .orderBy((earlier ? desc : asc)(span.workDate))
+    .all();
+  return days.find(({ d }) => readDay(db, d, now)?.timeline?.marks.some(m => m.kind === 'gap'))?.d ?? null;
+}
+
 const sentAlready = () => new Refused('That job is already in LibreHours for this day. Change it there.');
 export const isSent = (db: Db, workDate: string, job: string | null) =>
   job !== null &&
