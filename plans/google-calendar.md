@@ -29,11 +29,12 @@
 - [x] Tests, README, `.env.example`
 - [x] Push and deploy (`c881dac`), at the owner's word, before the copy review. Calendars stay hidden until the client is set.
 - [ ] Copy review of the README and app text. The reviewer's quota resets on 2026-12-26.
-- [ ] Owner, one step at a time: make a Google Cloud project; enable the Calendar API; set up the consent screen as External; publish it; make a Web application client
-- [ ] Owner approves adding its two values to the deployment
+- [x] Owner, one step at a time: make a Google Cloud project; enable the Calendar API; set up the consent screen as External; publish it; make a Web application client
+- [x] Owner approves adding its two values to the deployment
 - [ ] Connect each account and check a real day
 
 ## Watch out
 
 - While the OAuth app's publishing status is "Testing", Google expires its refresh tokens after 7 days. It must be "In production".
 - A Google Workspace admin may have to allow the app first.
+- Google won't publish an app without a home page and a privacy policy link on its Branding page. The README's Calendars section serves as the policy.
