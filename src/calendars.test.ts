@@ -75,6 +75,18 @@ test('connecting reads the account’s own calendar, and others when chosen', as
   expect(titles()).toEqual(['Design review']);
 });
 
+test('all of an account’s calendars can be switched at once', async () => {
+  google.accounts[ME]!.events.team = [googleEvent('Standup', iso('09:00'), iso('09:15'))];
+  await connect();
+  await calendars.chooseAll(ME, true, NOW);
+  expect(readAccounts(db)[0]!.calendars.every(c => c.chosen)).toBe(true);
+  expect(titles()).toEqual(['Standup', 'Design review']);
+  await calendars.chooseAll(ME, false, NOW);
+  expect(readAccounts(db)[0]!.calendars.some(c => c.chosen)).toBe(false);
+  expect(titles()).toEqual([]);
+  await expect(calendars.chooseAll('gone@example.com', true, NOW)).rejects.toThrow('gone');
+});
+
 test('only busy events with a time of day that were not declined count', async () => {
   const rsvp = (responseStatus: string) => ({ attendees: [{ self: true, responseStatus }] });
   mine().push(

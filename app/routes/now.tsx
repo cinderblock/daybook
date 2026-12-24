@@ -91,6 +91,11 @@ export async function action({ request }: Route.ActionArgs): Promise<NowResult> 
         await calendars.choose(z.coerce.number().int().parse(form.id), form.on === 'true', now);
         return { error: null };
       }
+      case 'all-calendars': {
+        if (!calendars) throw new Response('Not here', { status: 404 });
+        await calendars.chooseAll(z.string().parse(form.email), form.on === 'true', now);
+        return { error: null };
+      }
       case 'disconnect': {
         if (!calendars) throw new Response('Not here', { status: 404 });
         await calendars.disconnect(z.string().parse(form.email));

@@ -42,6 +42,9 @@ export function Calendars({ accounts, connected }: { accounts: AccountView[]; co
 
 function Account({ account }: { account: AccountView }) {
   const leave = useFetcher<NowResult>();
+  const all = useFetcher<NowResult>();
+  const allOn = account.calendars.every(c => c.chosen);
+  const problem = leave.data?.error ?? all.data?.error ?? account.problem;
   return (
     <div role="group" aria-label={account.email}>
       <Group justify="space-between" wrap="nowrap">
@@ -58,10 +61,24 @@ function Account({ account }: { account: AccountView }) {
           <span className="sr-only"> {account.email}</span>
         </Button>
       </Group>
-      {(leave.data?.error ?? account.problem) && (
+      {problem && (
         <Alert color="red" my="xs" role="alert">
-          {leave.data?.error ?? account.problem}
+          {problem}
         </Alert>
+      )}
+      {account.calendars.length > 1 && (
+        <Button
+          variant="default"
+          size="xs"
+          my="xs"
+          loading={all.state !== 'idle'}
+          onClick={() =>
+            all.submit({ intent: 'all-calendars', email: account.email, on: String(!allOn) }, { method: 'post' })
+          }
+        >
+          {allOn ? 'Turn all off' : 'Turn all on'}
+          <span className="sr-only"> for {account.email}</span>
+        </Button>
       )}
       {account.calendars.map(c => (
         <CalendarSwitch key={c.id} calendar={c} />

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, notInArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lt, notInArray } from 'drizzle-orm';
 
 import { CalendarError, type CalendarSource } from './calendar/types.ts';
 import { type Db, schema } from './db/index.ts';
@@ -95,6 +95,15 @@ export class Calendars {
     if (!row) throw new Refused('That calendar is gone. Reload the page.');
     if (chosen) await this.read(row.account, now);
     else this.db.delete(calendarEvent).where(eq(calendarEvent.calendarId, id)).run();
+  }
+
+  /** Switch all of an account's calendars on or off. */
+  async chooseAll(email: string, chosen: boolean, now: number): Promise<void> {
+    const rows = this.db.update(calendar).set({ chosen }).where(eq(calendar.account, email)).returning().all();
+    if (rows.length === 0) throw new Refused('That account is gone. Reload the page.');
+    if (chosen) return this.read(email, now);
+    const ids = rows.map(r => r.id);
+    this.db.delete(calendarEvent).where(inArray(calendarEvent.calendarId, ids)).run();
   }
 
   /** Forget an account and its events here, and give up access at the source. */
