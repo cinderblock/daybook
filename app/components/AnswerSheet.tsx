@@ -98,7 +98,7 @@ function AnswerForm({ target, dayJobs, pictures, workDate, timezone, onClose }: 
       )}
       {target.events.some(e => e.start !== target.start || e.end !== target.end) && (
         <RadioGroup className="field" value={String(picked)} onChange={v => pick(Number(v))} orientation="horizontal">
-          <Label>On the calendar</Label>
+          <Label>Which part?</Label>
           <div className="chips">
             {target.events.map((e, i) => (
               <Radio key={i} value={String(i)} className="chip">
@@ -106,7 +106,7 @@ function AnswerForm({ target, dayJobs, pictures, workDate, timezone, onClose }: 
               </Radio>
             ))}
             <Radio value="-1" className="chip">
-              All of it <small>{formatRange(target.start, target.end, timezone)}</small>
+              The whole gap <small>{formatRange(target.start, target.end, timezone)}</small>
             </Radio>
           </div>
         </RadioGroup>

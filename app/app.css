@@ -406,6 +406,10 @@
   border-top: 1px solid var(--line);
 }
 
+.account {
+  margin-bottom: 16px;
+}
+
 /* Food */
 .food {
   max-width: 560px;

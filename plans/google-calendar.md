@@ -28,7 +28,7 @@
 - [x] Connecting and choosing calendars, under Nudges on `/now`
 - [x] Tests, README, `.env.example`
 - [x] Push and deploy (`c881dac`), at the owner's word, before the copy review. Calendars stay hidden until the client is set.
-- [ ] Copy review of the README and app text. The reviewer's quota resets on 2026-12-26.
+- [x] Copy review of the README and app text
 - [x] Owner, one step at a time: make a Google Cloud project; enable the Calendar API; set up the consent screen as External; publish it; make a Web application client
 - [x] Owner approves adding its two values to the deployment
 - [ ] Connect each account and check a real day

@@ -398,7 +398,7 @@ test('connecting a calendar, and filling a gap from an event', async ({ page, re
   await page.getByRole('button', { name: /9:00 AM–12:00 PM Gap/ }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByLabel('Note')).toHaveValue('Design review');
-  await sheet.getByText('All of it').click();
+  await sheet.getByText('The whole gap').click();
   await expect(sheet.getByLabel('Note')).toHaveValue('');
   await sheet.getByText('Design review').click();
   await sheet.getByLabel('Find another job').fill('widget');

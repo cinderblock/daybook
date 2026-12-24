@@ -138,7 +138,7 @@ test('an event keeps nudges away, then one asks what it was for', async () => {
   expect(await nudge('11:36')).toMatchObject({ kind: 'event', about: at('11:30') });
   expect(inbox).toEqual([
     {
-      title: 'Design review: until 11:30 AM',
+      title: 'Design review, 10:00–11:30 AM',
       body: 'What was it for?',
       url: `/day/${DAY}?event=${at('10:00')}`,
     },
@@ -162,5 +162,5 @@ test('a private event is not named in a notification', async () => {
   planEvent('10:00', '10:30', 'Doctor', true);
   report('10:35');
   await nudge('10:35');
-  expect(inbox[0]!.title).toBe('Private event: until 10:30 AM');
+  expect(inbox[0]!.title).toBe('Private event, 10:00–10:30 AM');
 });

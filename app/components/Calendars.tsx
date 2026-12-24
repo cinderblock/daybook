@@ -16,12 +16,13 @@ const WENT_WRONG: Record<string, string> = {
 export function Calendars({ accounts, connected }: { accounts: AccountView[]; connected: string | null }) {
   const wrong = connected && WENT_WRONG[connected];
   return (
-    <section aria-label="Calendars" className="nudges">
+    <section id="calendars" aria-label="Calendars" className="nudges">
       <Title order={2} size="h4">
         Calendars
       </Title>
       <Text size="sm" c="dimmed" mb="xs">
-        Events help say what a gap was, and hold off nudges until they end. Daybook can't change your calendars.
+        Events help say what a gap was. They hold off quiet nudges, and one asks about the event when it ends. Daybook
+        can't change your calendars.
       </Text>
       {wrong && (
         <Alert color="red" mb="xs" role="alert">
@@ -33,7 +34,9 @@ export function Calendars({ accounts, connected }: { accounts: AccountView[]; co
       ))}
       <Form method="post" action="/calendar/connect" reloadDocument>
         <Button type="submit" variant="default" mt="xs">
-          {accounts.length ? 'Connect another Google account' : 'Connect a Google account'}
+          {accounts.length > 0 && !accounts.some(a => a.problem)
+            ? 'Connect another Google account'
+            : 'Connect a Google account'}
         </Button>
       </Form>
     </section>
@@ -46,7 +49,7 @@ function Account({ account }: { account: AccountView }) {
   const allOn = account.calendars.every(c => c.chosen);
   const problem = leave.data?.error ?? all.data?.error ?? account.problem;
   return (
-    <div role="group" aria-label={account.email}>
+    <div role="group" aria-label={account.email} className="account">
       <Group justify="space-between" wrap="nowrap">
         <Text fw={600} truncate>
           {account.email}

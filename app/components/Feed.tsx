@@ -49,10 +49,10 @@ export function Feed({
       </div>
       <nav className="bar" aria-label="Days">
         {calendarProblem && (
-          <Text size="sm">
-            Calendar events may be missing.{' '}
-            <Anchor component={Link} to="/now" inherit>
-              See your calendars
+          <Text size="sm" role="alert">
+            <b>Calendar events may be missing.</b>{' '}
+            <Anchor component={Link} to="/now#calendars" inherit>
+              Check calendars
             </Anchor>
           </Text>
         )}

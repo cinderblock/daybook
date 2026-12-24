@@ -39,9 +39,9 @@ can nudge.
 
 `/now` says what you're doing, or what you'll be doing for the next while. With notifications turned on there, Daybook
 asks once after 45 quiet minutes at a workplace, and when something planned is up. It stays quiet when reports are more
-than 20 minutes old. A calendar event holds off the first kind, and when it ends Daybook asks once what it
-was for. On an iPhone this needs Daybook on the Home Screen. The push keys are made on first use and kept in the
-database.
+than 20 minutes old. A calendar event holds off the first kind. When one ends and leaves a gap at a
+workplace, Daybook asks once what it was for. On an iPhone this needs Daybook on the Home Screen. The push keys are made
+on first use and kept in the database.
 
 ## Food
 
@@ -53,7 +53,8 @@ goes to LibreHours.
 
 With a Google client set, `/now` connects Google accounts, and you choose which of their calendars to read. Events show
 on the timeline. Tap one, or the gap it's in, and its times and title are filled in for you to change or save. Events
-never add hours by themselves, and a private event's title isn't copied into the note.
+never add hours by themselves. A private event's title stays in Daybook: it isn't put in notes, which go to LibreHours,
+or in nudges, and it isn't sent to Claude.
 
 Daybook can't change a calendar. Every five minutes it reads titles, times, and whether an event is private, from 30 days
 back to a day ahead. It skips all-day events, ones marked Free, and ones you declined. It doesn't ask Google for guests,
