@@ -27,9 +27,9 @@
 - [x] Timeline, answer sheet, nudges, and Claude
 - [x] Connecting and choosing calendars, under Nudges on `/now`
 - [x] Tests, README, `.env.example`
-- [ ] Copy review before the push. The reviewer's quota ran out on 2026-12-24 and resets on 2026-12-26. The owner decides whether to wait.
-- [ ] Push, which publishes the image
-- [ ] Owner: make the Google OAuth client
+- [x] Push and deploy (`c881dac`), at the owner's word, before the copy review. Calendars stay hidden until the client is set.
+- [ ] Copy review of the README and app text. The reviewer's quota resets on 2026-12-26.
+- [ ] Owner, one step at a time: make a Google Cloud project; enable the Calendar API; set up the consent screen as External; publish it; make a Web application client
 - [ ] Owner approves adding its two values to the deployment
 - [ ] Connect each account and check a real day
 
