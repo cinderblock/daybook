@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 
+import type { Stretch } from '../../src/sleep.ts';
 import { MINUTE, formatRange, formatTime } from '../../src/time.ts';
 import { type Mark, type Timeline as Data, jobName } from '../../src/timeline.ts';
 
@@ -11,10 +12,12 @@ const PLACE_COLORS = 5;
 /** One line for what was recorded and one for where, to scale, with the points of interest beside them. */
 export function Timeline({
   timeline,
+  asleep,
   timezone,
   onPick,
 }: {
   timeline: Data;
+  asleep: Stretch[];
   timezone: string;
   onPick: (mark: Mark) => void;
 }) {
@@ -24,6 +27,9 @@ export function Timeline({
 
   return (
     <div className="timeline" style={{ height: Math.max(height, bottom) }}>
+      {asleep.map(s => (
+        <div key={s.start} className="asleep" style={{ top: y(s.start), height: y(s.end) - y(s.start) }} aria-hidden />
+      ))}
       <div className="rail recorded" style={{ height }} aria-hidden>
         {timeline.segments
           .filter(s => s.state !== 'none')
@@ -71,6 +77,12 @@ export function TimelineKey({ live }: { live: boolean }) {
       </li>
       <li>
         <i className="travel" /> Traveling
+      </li>
+      <li>
+        <i className="asleep" /> Asleep
+      </li>
+      <li>
+        <i className="skipped" /> Skipped, not to scale
       </li>
     </ul>
   );

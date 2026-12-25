@@ -60,14 +60,22 @@ export function CaloriesField({ value, onChange }: { value: number | null; onCha
 }
 
 /** A time of day, as 24-hour "HH:MM". */
-export function ClockField({ value, onChange }: { value: string; onChange: (hhmm: string) => void }) {
+export function ClockField({
+  label = 'Time',
+  value,
+  onChange,
+}: {
+  label?: string;
+  value: string;
+  onChange: (hhmm: string) => void;
+}) {
   return (
     <TimeField
       className="field"
       value={value ? parseTime(value) : null}
       onChange={t => onChange(t ? t.toString().slice(0, 5) : '')}
     >
-      <Label>Time</Label>
+      <Label>{label}</Label>
       <DateInput className="clock">{segment => <DateSegment segment={segment} />}</DateInput>
     </TimeField>
   );

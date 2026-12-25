@@ -1,0 +1,167 @@
+import { and, eq, gt, gte, isNull, lt, lte } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { type DayView, readDay } from './days.ts';
+import { type Db, schema } from './db/index.ts';
+import { Refused } from './refused.ts';
+import { MINUTE, addDays, atClock, clock24, isClock } from './time.ts';
+import { MIN_GAP } from './timeline.ts';
+
+const { answer, meal, sleep, span } = schema;
+
+/** One night per day: the one it began with. It stays in Daybook: hours are all that ever leaves. */
+
+const HOUR = 60 * MINUTE;
+/** Quiet outside these isn't offered as a night's sleep. */
+const SHORTEST_GUESS = 3 * HOUR;
+const LONGEST_GUESS = 12 * HOUR;
+/** Longer than this is a slip of AM for PM. */
+const LONGEST = 16 * HOUR;
+const RECENT = 7;
+
+export interface Stretch {
+  start: number;
+  end: number;
+}
+
+export interface Night {
+  /** What was said. */
+  sleep: Stretch | null;
+  /** With nothing said: the quiet stretch it probably was. */
+  guess: Stretch | null;
+  /** From the end of the last day's timeline to the start of this one's, which isn't to scale. */
+  parts: (Stretch & { kind: 'skipped' | 'sleep' })[];
+  /** Local HH:MM to start editing from. */
+  times: { start: string; end: string };
+  /** Over the nights known in the week up to this one. */
+  recent: { nights: number; average: number } | null;
+}
+
+/** The moment a calendar date's clock shows "HH:MM". `atClock` puts the hours before 6 AM on the next one. */
+const onDate = (date: string, hhmm: string, timezone: string): number =>
+  atClock(hhmm < '06:00' ? addDays(date, -1) : date, hhmm, timezone)!;
+
+/**
+ * The quiet that covers most of the night, when it's long enough to have been sleep. It needs something recorded on
+ * both sides: without that, there's no telling quiet from a hole in the evidence.
+ */
+export function guessSleep(awake: Stretch[], night: Stretch): Stretch | null {
+  let best: Stretch | null = null;
+  let most = 0;
+  let from: number | null = null;
+  for (const s of awake.toSorted((a, b) => a.start - b.start)) {
+    if (from !== null && s.start - from >= SHORTEST_GUESS && s.start - from <= LONGEST_GUESS) {
+      const covered = Math.min(s.start, night.end) - Math.max(from, night.start);
+      if (covered > most) {
+        most = covered;
+        best = { start: from, end: s.start };
+      }
+    }
+    from = Math.max(from ?? s.end, s.end);
+  }
+  return best;
+}
+
+const timed = (s: { startAt: Date; endAt: Date }): Stretch => ({ start: s.startAt.getTime(), end: s.endAt.getTime() });
+
+/** Everything in the day before and this one that someone was awake for. Being somewhere isn't enough, except work. */
+function awakeAround(db: Db, workDate: string, now: number, timezone: string): Stretch[] {
+  const before = addDays(workDate, -1);
+  const spans = db
+    .select()
+    .from(span)
+    .where(and(gte(span.workDate, before), lte(span.workDate, workDate)))
+    .all();
+  const answers = db
+    .select()
+    .from(answer)
+    .where(and(gte(answer.workDate, before), lte(answer.workDate, workDate)))
+    .all();
+  const meals = db
+    .select()
+    .from(meal)
+    .where(and(gte(meal.workDate, before), lte(meal.workDate, workDate), isNull(meal.deletedAt)))
+    .all();
+  const known = [
+    ...spans.filter(s => s.kind !== 'place' || s.workplace).map(timed),
+    ...answers.map(timed),
+    ...meals.map(m => ({ start: m.at.getTime(), end: m.at.getTime() })),
+  ].filter(s => s.start <= now);
+  // Someone is looking at this morning, so they're up.
+  if (now < onDate(workDate, '14:00', timezone)) known.push({ start: now, end: now });
+  return known;
+}
+
+export function readNight(db: Db, day: DayView, now: number, timezone: string): Night {
+  const { workDate, previous, timeline } = day;
+  const row = db.select().from(sleep).where(eq(sleep.workDate, workDate)).get();
+  const said = row ? timed(row) : null;
+  const night = { start: onDate(workDate, '00:00', timezone), end: onDate(workDate, '10:00', timezone) };
+  const guess = said ? null : guessSleep(awakeAround(db, workDate, now, timezone), night);
+  const shown = said ?? guess;
+
+  const before = previous ? readDay(db, previous, now)?.timeline?.end : undefined;
+  const parts: Night['parts'] = [];
+  const skip = (start: number | undefined, end: number | undefined) => {
+    if (start !== undefined && end !== undefined && end - start >= MIN_GAP) parts.push({ kind: 'skipped', start, end });
+  };
+  if (shown) {
+    skip(before, shown.start);
+    parts.push({ kind: 'sleep', ...shown });
+    skip(Math.max(before ?? shown.end, shown.end), timeline?.start);
+  } else skip(before, timeline?.start);
+
+  const week = db
+    .select()
+    .from(sleep)
+    .where(and(gt(sleep.workDate, addDays(workDate, -RECENT)), lte(sleep.workDate, workDate)))
+    .all()
+    .map(timed);
+  return {
+    sleep: said,
+    guess,
+    parts,
+    times: { start: shown ? clock24(shown.start, timezone) : '', end: shown ? clock24(shown.end, timezone) : '' },
+    recent:
+      week.length > 0
+        ? { nights: week.length, average: week.reduce((sum, s) => sum + s.end - s.start, 0) / week.length }
+        : null,
+  };
+}
+
+/** Sleep in a stretch of time, whichever day it counts toward. */
+export const sleepBetween = (db: Db, { start, end }: Stretch): Stretch[] =>
+  db
+    .select()
+    .from(sleep)
+    .where(and(lt(sleep.startAt, new Date(end)), gt(sleep.endAt, new Date(start))))
+    .all()
+    .map(timed)
+    .map(s => ({ start: Math.max(start, s.start), end: Math.min(end, s.end) }));
+
+const clock = z.string().refine(isClock, 'Set both times.');
+export const SleepForm = z.object({ start: clock, end: clock });
+
+/** Save the night a day began with. It ends on that date, and starting at noon or later means the evening before. */
+export function saveSleep(
+  db: Db,
+  workDate: string,
+  form: z.infer<typeof SleepForm>,
+  now: number,
+  timezone: string,
+): void {
+  const start = onDate(form.start >= '12:00' ? addDays(workDate, -1) : workDate, form.start, timezone);
+  const end = onDate(workDate, form.end, timezone);
+  if (end <= start) throw new Refused('That ends before it starts.');
+  if (end - start > LONGEST) throw new Refused('That is more than 16 hours. Check AM and PM.');
+  if (end > now) throw new Refused("That hasn't ended yet.");
+  const set = { startAt: new Date(start), endAt: new Date(end) };
+  db.insert(sleep)
+    .values({ workDate, ...set })
+    .onConflictDoUpdate({ target: sleep.workDate, set })
+    .run();
+}
+
+export function removeSleep(db: Db, workDate: string): void {
+  db.delete(sleep).where(eq(sleep.workDate, workDate)).run();
+}

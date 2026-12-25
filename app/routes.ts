@@ -9,6 +9,7 @@ export default [
   route('day/:date/jobs', 'routes/day.jobs.ts'),
   route('day/:date/fill', 'routes/day.fill.ts'),
   route('day/:date/food', 'routes/day.food.ts'),
+  route('day/:date/sleep', 'routes/day.sleep.ts'),
   route('day/:date/sort', 'routes/day.sort.ts'),
   route('day/:date/still/:at', 'routes/day.still.ts'),
   route('calendar/connect', 'routes/calendar.connect.ts'),

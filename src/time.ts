@@ -64,5 +64,25 @@ export function formatRange(from: number, to: number, timezone: string): string 
   return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a}–${b}`;
 }
 
+/** "45 min", "7 h 40 min", or "2 days 3 h". */
+export function formatDuration(ms: number): string {
+  const minutes = Math.round(ms / MINUTE);
+  const hours = Math.round(minutes / 60);
+  const parts: [number, string][] =
+    minutes < 24 * 60
+      ? [
+          [Math.floor(minutes / 60), 'h'],
+          [minutes % 60, 'min'],
+        ]
+      : [
+          [Math.floor(hours / 24), hours < 48 ? 'day' : 'days'],
+          [hours % 24, 'h'],
+        ];
+  return parts
+    .filter(([n]) => n > 0)
+    .map(([n, unit]) => `${n} ${unit}`)
+    .join(' ');
+}
+
 export const formatDate = (date: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(new Date(`${date}T00:00:00Z`));

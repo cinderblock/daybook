@@ -18,6 +18,7 @@
 - `overflow-anchor` is off, and `useScrollPosition` holds the place instead, so every browser behaves the same.
 - The address changes with `history.replaceState`, so forms must name their day in `action`.
 - The quiet ends of each day stay trimmed. To scale, a night would be over 1,000 px of nothing.
+- Asked for by the owner afterwards: sleep and skipped time have their own backgrounds, and Daybook is "a bit of a sleep tracker". See `sleep.md`.
 
 ## Steps
 

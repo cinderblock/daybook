@@ -175,6 +175,13 @@ export const meal = sqliteTable(
   t => [index('meal_day').on(t.workDate)],
 );
 
+/** The night a day began with, so it can start on the evening before. */
+export const sleep = sqliteTable('sleep', {
+  workDate: text('work_date').primaryKey(),
+  startAt: at('start_at').notNull(),
+  endAt: at('end_at').notNull(),
+});
+
 // ---- Calendars ----
 
 /** A calendar account Daybook may read. */

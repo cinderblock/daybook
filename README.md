@@ -7,9 +7,10 @@ submitting, approvals, and accounting happen there.
 
 ## Scrolling through days
 
-It opens at the latest day, and earlier ones load as you scroll up. The quiet ends of a day are trimmed. The heading of
-the day you're looking at stays at the top, with its hours, gaps, and Send button. The address follows along, so a reload
-opens the same day. The arrows jump to the nearest day that still has a gap.
+It opens at the latest day, and earlier ones load as you scroll up. The quiet ends of a day are trimmed, and a striped
+band says how much was skipped. The heading of the day you're looking at stays at the top, with its hours, gaps, and Send
+button. The address follows along, so a reload opens the same day. The arrows jump to the nearest day that still has a
+gap.
 
 ## How a day gets here
 
@@ -42,6 +43,12 @@ asks once after 45 quiet minutes at a workplace, and when something planned is u
 than 20 minutes old. A calendar event holds off the first kind. When one ends and leaves a gap at a
 workplace, Daybook asks once what it was for. On an iPhone this needs Daybook on the Home Screen. The push keys are made
 on first use and kept in the database.
+
+## Sleep
+
+Each day starts with the night before it. When something was recorded on both sides, Daybook offers the quiet between as
+your sleep. Tap it to correct the times and save. A guess you haven't saved stays faint and never counts toward the
+weekly average. Sleep never goes to LibreHours or Claude.
 
 ## Food
 
@@ -122,6 +129,7 @@ headless Chromium, with stand-ins for LibreHours, Claude, and Google).
 - `src/calendars.ts`: connecting accounts, and keeping a copy of their events.
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
+- `src/sleep.ts`: the night before each day: guessing it, saving it, and what's skipped around it.
 - `src/stills.ts`: camera stills, and forgetting them.
 - `src/sorting.ts`: which job live activity is probably for.
 - `src/timesheet/`: the `Timesheet` interface and its one backend, LibreHours' agent API.

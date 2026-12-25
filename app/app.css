@@ -1,7 +1,17 @@
+/* On :root, `light-dark()` would only ever give the light one. */
 :root {
-  --work: light-dark(#2a78d6, #3987e5);
-  --gap: light-dark(#e8710a, #f08c2e);
-  --personal: light-dark(#a3a29b, #7d7c76);
+  @mixin light-root {
+    --work: #2a78d6;
+    --gap: #e8710a;
+    --personal: #a3a29b;
+    --asleep: #dfe3f7;
+  }
+  @mixin dark-root {
+    --work: #3987e5;
+    --gap: #f08c2e;
+    --personal: #7d7c76;
+    --asleep: #2b3463;
+  }
   --page: var(--mantine-color-body);
   --line: var(--mantine-color-default-border);
   --muted: var(--mantine-color-dimmed);
@@ -295,6 +305,51 @@
 }
 .pick[data-hovered] {
   filter: brightness(0.95);
+}
+
+/* Between days: sleep, and time that isn't drawn. */
+.night {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 20px;
+}
+.night li {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px 6px 52px;
+}
+/* Clear of the stripes. */
+.night .skipped span {
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--muted);
+}
+.skipped {
+  background: repeating-linear-gradient(135deg, light-dark(#d2d2cd, #4a4a46) 0 2px, transparent 2px 7px);
+}
+.asleep {
+  background: var(--asleep);
+}
+/* Only a guess, so it's fainter. */
+.asleep.guess {
+  background: color-mix(in srgb, var(--asleep) 45%, transparent);
+}
+.night .pick {
+  min-height: 32px;
+  background: none;
+}
+.timeline > .asleep {
+  position: absolute;
+  inset-inline: 0;
+}
+.night time {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Hours */

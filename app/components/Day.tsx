@@ -12,6 +12,7 @@ import type { clientLoader } from '../routes/day.view.ts';
 import { AnswerSheet, type Target } from './AnswerSheet.tsx';
 import { Food } from './Food.tsx';
 import { LineList } from './LineList.tsx';
+import { Night } from './Night.tsx';
 import { Sorting } from './Sorting.tsx';
 import { Timeline, TimelineKey } from './Timeline.tsx';
 
@@ -107,7 +108,7 @@ function targetOf(mark: Mark, answers: DayView['answers']): Target {
 }
 
 function DayBody({ data, event, shared, heading }: { data: DayData; event: number; shared: Shared; heading: string }) {
-  const { day, pictures, meals, clock, timesheetUrl, sorting } = data;
+  const { day, night, asleep, pictures, meals, clock, timesheetUrl, sorting } = data;
   const { workDate, lines } = day;
   const { timezone, hasAssistant, usual, autoSort } = shared;
   const [target, setTarget] = useState<Target | null>(() => {
@@ -193,9 +194,11 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
           </div>
         </div>
         <section className="when" aria-label="Timeline">
+          <Night workDate={workDate} night={night} timezone={timezone} />
           {day.timeline ? (
             <Timeline
               timeline={day.timeline}
+              asleep={asleep}
               timezone={timezone}
               onPick={mark => setTarget(targetOf(mark, day.answers))}
             />
