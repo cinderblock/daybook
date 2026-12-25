@@ -438,12 +438,12 @@ test('sleep, between one day and the next', async ({ page, request }) => {
   const sheet = page.getByRole('dialog');
   await page.screenshot({ path: 'test-results/sleep-guess.png' });
 
-  await night.getByRole('button', { name: '10:30 PM–9:00 AM Quiet for 10 h 30 min. Asleep?' }).click();
+  await night.getByRole('button', { name: '10:30 PM–9:00 AM Quiet 10 h 30 min Asleep?' }).click();
   await sheet.getByRole('spinbutton', { name: /hour.*Fell asleep/ }).fill('11');
   await sheet.getByRole('spinbutton', { name: /hour.*Woke up/ }).fill('7');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/sleep-sheet.png' });
-  await sheet.getByRole('button', { name: 'Save sleep' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(night.getByRole('button', { name: /11:30 PM–7:00 AM Slept 7 h 30 min/ })).toBeVisible();
   await expect(night.getByRole('listitem')).toHaveText(['54 min skipped', /Slept/, '1 h 54 min skipped']);
   await expect(sheet).toHaveCount(0);
@@ -453,7 +453,7 @@ test('sleep, between one day and the next', async ({ page, request }) => {
   await page.screenshot({ path: 'test-results/sleep-wide-dark.png' });
 
   await night.getByRole('button', { name: /Slept/ }).click();
-  await expect(sheet.getByText('Average over the last week: 7 h 30 min (1 night saved)')).toBeVisible();
+  await expect(sheet.getByText('7-day average: 7 h 30 min (1 night saved)')).toBeVisible();
   await sheet.getByRole('button', { name: 'Remove' }).click();
   await expect(night.getByRole('button', { name: /Asleep\?/ })).toBeVisible();
 });

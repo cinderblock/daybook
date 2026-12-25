@@ -91,9 +91,9 @@ test('saving, averaging, and removing a night', () => {
 
 test('times that make no sense are refused', () => {
   const save = (start: string, end: string, now = LATER) => saveSleep(db, WED, { start, end }, now, TZ);
-  expect(() => save('07:00', '01:00')).toThrow('ends before');
-  expect(() => save('12:00', '09:00')).toThrow('more than 16 hours');
-  expect(() => save('23:00', '07:00', Date.parse(`${WED}T06:30:00-08:00`))).toThrow("hasn't ended");
+  expect(() => save('07:00', '01:00')).toThrow('after the start');
+  expect(() => save('12:00', '09:00')).toThrow('over 16 hours');
+  expect(() => save('23:00', '07:00', Date.parse(`${WED}T06:30:00-08:00`))).toThrow('in the future');
 });
 
 test('lengths read as people say them', () => {

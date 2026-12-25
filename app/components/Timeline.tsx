@@ -82,7 +82,7 @@ export function TimelineKey({ live }: { live: boolean }) {
         <i className="asleep" /> Asleep
       </li>
       <li>
-        <i className="skipped" /> Skipped, not to scale
+        <i className="skipped" /> Skipped
       </li>
     </ul>
   );

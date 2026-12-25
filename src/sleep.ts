@@ -152,9 +152,9 @@ export function saveSleep(
 ): void {
   const start = onDate(form.start >= '12:00' ? addDays(workDate, -1) : workDate, form.start, timezone);
   const end = onDate(workDate, form.end, timezone);
-  if (end <= start) throw new Refused('That ends before it starts.');
-  if (end - start > LONGEST) throw new Refused('That is more than 16 hours. Check AM and PM.');
-  if (end > now) throw new Refused("That hasn't ended yet.");
+  if (end <= start) throw new Refused('The end must be after the start.');
+  if (end - start > LONGEST) throw new Refused("That's over 16 hours. Check AM and PM.");
+  if (end > now) throw new Refused('The end is in the future.');
   const set = { startAt: new Date(start), endAt: new Date(end) };
   db.insert(sleep)
     .values({ workDate, ...set })

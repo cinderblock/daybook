@@ -41,7 +41,7 @@ export function Night({ workDate, night, timezone }: { workDate: string; night: 
                   </>
                 ) : (
                   <>
-                    <b>Quiet for {length}.</b> Asleep?
+                    <b>Quiet {length}</b> <u>Asleep?</u>
                   </>
                 )}
               </AriaButton>
@@ -84,15 +84,15 @@ function SleepForm({ workDate, night, onClose }: { workDate: string; night: Data
   const busy = save.state !== 'idle';
   return (
     <Stack>
-      {guess && <Text size="sm">These are when the quiet began and ended. Correct them if you know better.</Text>}
+      {guess && <Text size="sm">Guessed from the overnight quiet stretch. Adjust if needed.</Text>}
       <Group>
         <ClockField label="Fell asleep" value={start} onChange={setStart} />
         <ClockField label="Woke up" value={end} onChange={setEnd} />
       </Group>
       {recent && (
         <Text size="sm" c="dimmed">
-          Average over the last week: {formatDuration(recent.average)} ({recent.nights}{' '}
-          {recent.nights === 1 ? 'night' : 'nights'} saved)
+          7-day average: {formatDuration(recent.average)} ({recent.nights} {recent.nights === 1 ? 'night' : 'nights'}{' '}
+          saved)
         </Text>
       )}
       {save.data?.error && (
@@ -102,7 +102,7 @@ function SleepForm({ workDate, night, onClose }: { workDate: string; night: Data
       )}
       <Group>
         <Button loading={busy} disabled={!start || !end} onClick={() => submit({ intent: 'save', start, end })}>
-          Save sleep
+          Save
         </Button>
         {sleep && (
           <Button variant="subtle" color="red" disabled={busy} onClick={() => submit({ intent: 'remove' })}>
