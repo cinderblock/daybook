@@ -564,14 +564,31 @@ test('scrolling through days', async ({ page, request, context }) => {
   await expect(dayIn(page, days[5]!).getByText('Loading…')).toHaveCount(0);
   await page.waitForTimeout(500);
   await context.setOffline(true);
-  for (let i = 0; i < 40 && !(await page.getByRole('button', { name: /Couldn't load/ }).count()); i++) {
+  for (let i = 0; i < 40 && !(await page.getByText("Couldn't load.").count()); i++) {
     await page.mouse.wheel(0, -400);
     await page.waitForTimeout(50);
   }
   await expect(dayIn(page, days[6]!)).toBeAttached();
   await context.setOffline(false);
-  await page.getByRole('button', { name: /Couldn't load/ }).click();
-  await expect(page.getByRole('button', { name: /Couldn't load/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try again' }).first().click();
+  await expect(page.getByText("Couldn't load.")).toHaveCount(0);
+
+  // The bottom bar fits a narrow phone, with no button's words cut off.
+  await page.setViewportSize({ width: 375, height: 667 });
+  const bar = page.getByRole('navigation', { name: 'Days' });
+  await expect(bar.getByRole('button')).toHaveCount(3);
+  // A screenshot taken just as a day loads above comes out blank. What the browser draws doesn't.
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/feed-narrow.png' });
+  expect(
+    await bar.locator('a, button, a *, button *').evaluateAll(all => {
+      const fits = (e: Element) => {
+        const { left, right } = e.getBoundingClientRect();
+        return e.scrollWidth <= e.clientWidth && left >= 12 && right <= innerWidth - 12;
+      };
+      return all.filter(e => e.clientWidth && !fits(e)).map(e => e.textContent);
+    }),
+  ).toEqual([]);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   // More than once: whether a scroll gets in between a day appearing and the correction for it is down to timing.

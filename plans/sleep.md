@@ -18,7 +18,7 @@
 ## Steps
 
 - [x] Bands, guess, saving, weekly average, tests, and README
-- [ ] Push and deploy
+- [x] Push and deploy
 - [x] Copy review of the new words
 
 ## Later, only if asked

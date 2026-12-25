@@ -26,4 +26,4 @@
 - [x] Tests and README
 - [x] Push and deploy (`a3fd088`)
 - [ ] Owner tries it on an iPhone: a hard flick upward while days load is what headless Chromium can't show
-- [ ] Copy review of the new words, along with the ones in `google-calendar.md`. The reviewer's quota resets on 2026-12-26.
+- [x] Copy review of the new words

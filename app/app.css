@@ -117,7 +117,7 @@
 .bar-buttons {
   position: relative;
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 .bar-note:not(:empty) {
   position: absolute;

@@ -48,9 +48,12 @@ export function Day({ date, initial, event, shared, isFirst, isLast, onNear }: P
             {formatDate(date)} <small>{date}</small>
           </Title>
           {failed ? (
-            <Button variant="default" size="compact-sm" onClick={reload}>
-              Couldn't load. Try again
-            </Button>
+            <Text size="sm">
+              Couldn't load.{' '}
+              <Button variant="default" size="compact-sm" onClick={reload}>
+                Try again
+              </Button>
+            </Text>
           ) : (
             <Text size="sm">Loading…</Text>
           )}

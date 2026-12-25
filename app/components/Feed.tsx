@@ -64,11 +64,11 @@ export function Feed({
           </Text>
         )}
         <div className="bar-buttons">
-          <Button variant="default" px="sm" component={Link} to="/now">
+          <Button variant="default" px="xs" component={Link} to="/now">
             Check in
           </Button>
           {shared.hasAssistant && (
-            <Button px="sm" onClick={() => setFilling({ open: true, date: current })}>
+            <Button px="xs" onClick={() => setFilling({ open: true, date: current })}>
               What happened?
             </Button>
           )}
@@ -111,11 +111,11 @@ function GapButtons({ current }: { current: string }) {
   const go = (toward: 'earlier' | 'later') => void find.load(`/day/${current}/gap?toward=${toward}`);
   return (
     <>
-      <Button variant="default" px="sm" aria-label="Earlier day with a gap" onClick={() => go('earlier')}>
-        ↑
+      <Button variant="default" px="xs" aria-label="Earlier day with a gap" onClick={() => go('earlier')}>
+        ↑ Gap
       </Button>
-      <Button variant="default" px="sm" aria-label="Later day with a gap" onClick={() => go('later')}>
-        ↓
+      <Button variant="default" px="xs" aria-label="Later day with a gap" onClick={() => go('later')}>
+        ↓ Gap
       </Button>
       <span className="bar-note" role="status">
         {find.state === 'idle' && data && !data.date && `No ${data.toward} gaps`}

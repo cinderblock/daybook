@@ -7,10 +7,10 @@ submitting, approvals, and accounting happen there.
 
 ## Scrolling through days
 
-It opens at the latest day, and earlier ones load as you scroll up. Unrecorded time at the start and end of a day is
-trimmed, and a striped band shows how much was skipped. The heading of the day you're looking at stays at the top, with
-its hours, gaps, and Send button. The address follows along, so a reload opens the same day. The arrows jump to the
-nearest day that still has a gap.
+It opens at the latest day, and earlier days load as you scroll up. Unrecorded time at the start and end of a day is
+trimmed, and a striped band shows how much was skipped. The heading of the day in view stays at the top, with its hours,
+gaps, and Send button. The URL updates as you scroll, so reloading opens the same day. The arrows at the bottom jump to
+the next earlier or later day with a gap.
 
 ## How a day gets here
 
