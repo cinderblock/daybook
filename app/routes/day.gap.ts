@@ -11,3 +11,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const toward: 'earlier' | 'later' = new URL(request.url).searchParams.get('toward') === 'later' ? 'later' : 'earlier';
   return { toward, date: nearestGap(db, params.date, toward) };
 }
+
+/** A jump happens when it's asked for. Asking again after a gap is filled would jump to the next one unasked. */
+export const shouldRevalidate = () => false;
