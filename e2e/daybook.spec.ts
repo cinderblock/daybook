@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
-import { appEnv, claudeUrl, googleUrl, keylessEnv } from '../playwright.config.ts';
+import { appEnv, captureDay, claudeUrl, googleUrl, keylessEnv } from '../playwright.config.ts';
 import { googleEvent } from '../src/testing/fake-google.ts';
 import { atClock, workDateOf } from '../src/time.ts';
 
@@ -421,6 +421,25 @@ test('connecting a calendar, and filling a gap from an event', async ({ page, re
   await section.getByRole('button', { name: `Disconnect ${me}` }).click();
   await expect(section.getByRole('switch')).toHaveCount(0);
   expect(problems).toEqual([]);
+});
+
+test('what was captured in a gap shows beside it', async ({ page, request }) => {
+  const iso = (hhmm: string) => new Date(atClock(captureDay, hhmm, appEnv.TIMEZONE)!).toISOString();
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['captures'])}` };
+  const spans = [{ kind: 'place', start: iso('09:00'), end: iso('12:00'), label: 'Office', workplace: true }];
+  const sent = await request.put(`/api/ingest/${captureDay}`, { data: { spans, lines: [] }, headers });
+  expect(sent.status()).toBe(200);
+  await signIn(page);
+  await page.goto(`/day/${captureDay}`);
+  const day = dayIn(page, captureDay);
+  await expect(day.getByText('0 h, 1 gap to fill')).toBeVisible();
+  const idea = day.getByRole('link', { name: '10:00 AM idea: A shorter bracket for the widget' });
+  await expect(idea).toHaveAttribute('href', `${appEnv.IDEA_DU_JOUR_URL}/items/one`);
+  await expect(day.getByRole('link', { name: /10:05 AM note: The spare rollers .*…$/ })).toBeVisible();
+  await expect(page.getByText('Captures may be missing')).toHaveCount(0);
+  // Until the days around it have loaded, a screenshot can catch the page mid-scroll.
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/captures.png' });
 });
 
 test('sleep, between one day and the next', async ({ page, request }) => {

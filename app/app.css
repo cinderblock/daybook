@@ -300,6 +300,22 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--gap) 20%, var(--page));
 }
+.capture {
+  display: -webkit-box;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.capture .kind {
+  text-transform: capitalize;
+}
+.capture time {
+  display: inline-block;
+}
 .mark-gap time {
   color: inherit;
 }
@@ -440,7 +456,8 @@
 }
 :is(.pick, .stepper button, .field input, .field textarea)[data-focus-visible],
 .field :is(input, textarea):focus,
-.chip[data-focus-visible] {
+.chip[data-focus-visible],
+.capture:focus-visible {
   outline: 2px solid var(--work);
   outline-offset: 2px;
 }

@@ -5,6 +5,7 @@ import { assistant } from '../../src/assistant.server.ts';
 import { requireOwner } from '../../src/auth.server.ts';
 import { calendars } from '../../src/calendars.server.ts';
 import { readAccounts } from '../../src/calendars.ts';
+import { captures } from '../../src/captures.server.ts';
 import { config } from '../../src/config.server.ts';
 import { AnswerForm, LineForm, answerGap, clearAnswer, editLine, sendDay } from '../../src/days.ts';
 import { db } from '../../src/db.server.ts';
@@ -30,6 +31,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       autoSort: sortsByItself(db),
     },
     calendarProblem: calendars !== null && readAccounts(db).some(a => a.problem),
+    captureProblem: captures?.overdue(Date.now()) ?? false,
   };
 }
 export type Shared = Awaited<ReturnType<typeof loader>>['shared'];

@@ -5,6 +5,7 @@ import { createRequestHandler } from 'react-router';
 
 import { assistant } from './src/assistant.server.ts';
 import { calendars } from './src/calendars.server.ts';
+import { captures } from './src/captures.server.ts';
 import { config } from './src/config.server.ts';
 import { db } from './src/db.server.ts';
 import { everyMinute } from './src/every-minute.ts';
@@ -59,6 +60,12 @@ everyMinute('Removing old stills', () => stills.removeOld(Date.now()));
 if (calendars) {
   const reader = calendars;
   everyMinute('Reading calendars', () => reader.readDue(Date.now()));
+}
+if (captures) {
+  const reader = captures;
+  const read = () => reader.readDue(Date.now());
+  read().catch(error => console.error('Reading captures failed:', error));
+  everyMinute('Reading captures', read);
 }
 if (assistant) {
   const helper = assistant;

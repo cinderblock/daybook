@@ -229,6 +229,21 @@ export const calendarEvent = sqliteTable(
   t => [index('calendar_event_day').on(t.workDate), index('calendar_event_start').on(t.calendarId, t.startAt)],
 );
 
+/** A copy of what was jotted down in another app, for showing when it was. */
+export const capture = sqliteTable(
+  'capture',
+  {
+    /** Its id at the source. */
+    id: text('id').primaryKey(),
+    workDate: text('work_date').notNull(),
+    at: at('at').notNull(),
+    kind: text('kind').notNull(),
+    text: text('text').notNull(),
+    url: text('url').notNull(),
+  },
+  t => [index('capture_day').on(t.workDate), index('capture_at').on(t.at)],
+);
+
 // ---- Nudges ----
 
 /** A browser that shows notifications. */

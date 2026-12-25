@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, isNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { eventsOn } from './calendars.ts';
+import { capturesOn } from './captures.ts';
 import { type Db, schema } from './db/index.ts';
 import { MealIn, receiveMeals } from './meals.ts';
 import { withJobs } from './sorting.ts';
@@ -183,6 +184,7 @@ export function readDay(db: Db, workDate: string, now = Date.now()): DayView | n
       answers,
       eventsOn(db, workDate),
       now,
+      capturesOn(db, workDate),
     ),
     answers,
     lines,

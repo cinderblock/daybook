@@ -23,6 +23,12 @@ function google(): { clientId: string; clientSecret: string } | null {
   return { clientId: need('GOOGLE_CLIENT_ID'), clientSecret: need('GOOGLE_CLIENT_SECRET') };
 }
 
+/** Both or neither, for the same reason. */
+function ideaDuJour(): { url: string; token: string } | null {
+  if (!process.env.IDEA_DU_JOUR_URL && !process.env.IDEA_DU_JOUR_TOKEN) return null;
+  return { url: origin('IDEA_DU_JOUR_URL'), token: need('IDEA_DU_JOUR_TOKEN') };
+}
+
 export const config = {
   publicBaseUrl: origin('PUBLIC_BASE_URL'),
   port: Number(need('PORT')),
@@ -35,6 +41,8 @@ export const config = {
   google: google(),
   /** Only for tests: one address that stands in for all of Google's. */
   googleTestUrl: process.env.GOOGLE_TEST_URL || null,
+  /** Optional. Without it, there are no captures on the timeline. */
+  ideaDuJour: ideaDuJour(),
   /** Optional. Without it, what Claude helps with is hidden. */
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || null,
 };

@@ -17,11 +17,13 @@ export function Feed({
   first,
   shared,
   calendarProblem,
+  captureProblem,
   event,
 }: {
   first: DayData;
   shared: Shared;
   calendarProblem: boolean;
+  captureProblem: boolean;
   event: number;
 }) {
   const start = first.day.workDate;
@@ -54,6 +56,11 @@ export function Feed({
             <Anchor component={Link} to="/now#calendars" inherit>
               Check calendars
             </Anchor>
+          </Text>
+        )}
+        {captureProblem && (
+          <Text size="sm" role="alert">
+            <b>Captures may be missing.</b> Daybook hasn't been able to read idea-du-jour for over 30 minutes.
           </Text>
         )}
         <div className="bar-buttons">

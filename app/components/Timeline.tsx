@@ -118,6 +118,14 @@ function MarkLabel({ mark, timezone, onPick }: { mark: Mark; timezone: string; o
       </Button>
     );
   }
+  if (mark.kind === 'capture') {
+    const { kind, url } = mark.capture!;
+    return (
+      <a className="capture" href={url} target="_blank" rel="noreferrer">
+        {time} <span className="kind">{kind}:</span> {mark.text}
+      </a>
+    );
+  }
   return (
     <>
       {time} {mark.kind === 'place' ? <b>{mark.text}</b> : mark.text}

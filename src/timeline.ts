@@ -19,6 +19,14 @@ export interface AnswerIn {
   note: string;
 }
 
+/** Something jotted down in another app. It says someone was there, not what the time went to. */
+export interface CaptureIn {
+  at: number;
+  kind: string;
+  text: string;
+  url: string;
+}
+
 export type State = 'work' | 'personal' | 'gap' | 'none';
 export interface Segment {
   start: number;
@@ -36,8 +44,10 @@ export interface Mark {
   start: number;
   /** Null for a moment, such as arriving somewhere. */
   end: number | null;
-  kind: 'work' | 'personal' | 'gap' | 'answer' | 'place' | 'event';
+  kind: 'work' | 'personal' | 'gap' | 'answer' | 'place' | 'event' | 'capture';
   text: string;
+  /** On a capture: what it was filed as, and where it opens. */
+  capture?: { kind: string; url: string };
   /** On a gap: the calendar events in it, cut to fit. */
   events?: CalendarEvent[];
   /** On an event: marked private in the calendar. */
@@ -74,13 +84,21 @@ export function buildTimeline(
   answers: AnswerIn[],
   calendar: CalendarEvent[] = [],
   now = Infinity,
+  captures: CaptureIn[] = [],
 ): Timeline | null {
   // What's still to come hasn't happened.
   const events = calendar.filter(e => e.start <= now);
   const activity = spans.filter(s => s.kind === 'activity' && s.end > s.start);
   const where = spans.filter(s => s.kind !== 'activity').sort((a, b) => a.start - b.start);
+  const moments = captures.map(c => ({ ...c, start: c.at, end: c.at }));
   // A night at home runs to the end of the day; only activity, moves and time at work are worth drawing.
-  const drawn = [...activity, ...where.filter(s => s.kind === 'travel' || s.workplace), ...answers, ...events];
+  const drawn = [
+    ...activity,
+    ...where.filter(s => s.kind === 'travel' || s.workplace),
+    ...answers,
+    ...events,
+    ...moments,
+  ];
   if (drawn.length === 0) return null;
   const start = floor(Math.min(...drawn.map(s => s.start))) - PADDING;
   const end = floor(Math.max(...drawn.map(s => s.end))) + PADDING;
@@ -131,6 +149,10 @@ export function buildTimeline(
     });
   }
 
+  for (const { at, kind, text, url } of captures) {
+    marks.push({ start: at, end: null, kind: 'capture', text, capture: { kind, url } });
+  }
+
   const outsideAnswers = segments.filter(s => !answers.some(a => overlap(a, s) > 0));
   for (const b of bridge(outsideAnswers.filter(s => s.state === 'work'))) {
     marks.push({ ...b, kind: 'work', text: describeWork(activity, b) });
@@ -163,7 +185,8 @@ export function buildTimeline(
   }
 
   // Arriving comes before what happened there.
-  marks.sort((a, b) => a.start - b.start || (a.end === null ? -1 : 0) - (b.end === null ? -1 : 0));
+  const arriving = (m: Mark) => (m.kind === 'place' ? -1 : 0);
+  marks.sort((a, b) => a.start - b.start || arriving(a) - arriving(b));
   return { start, end, segments, places, marks };
 }
 

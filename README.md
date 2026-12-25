@@ -77,6 +77,15 @@ To make the client, in the [Google Cloud console](https://console.cloud.google.c
 Its ID and secret are `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. A Google Workspace may need its admin to allow the
 app. The keys to connected accounts are encrypted with `AUTH_SECRET`, so changing that means connecting them again.
 
+## Captures (optional)
+
+With `IDEA_DU_JOUR_URL` and `IDEA_DU_JOUR_TOKEN` set, [idea-du-jour](https://github.com/cinderblock/idea-du-jour)
+captures appear on the timeline when they were made, which can remind you what happened during a gap. Tap one to open it
+in idea-du-jour. Make a `read` token on idea-du-jour's setup page: it can't change anything.
+
+Every 5 minutes, Daybook reads the last 30 days and keeps each capture's time, kind, and first few words. Captures
+never add hours, and they aren't sent to LibreHours or Claude.
+
 ## Claude (optional)
 
 With `ANTHROPIC_API_KEY` set, a box on `/now`, and under “What happened?” for the day you're looking at, takes plain
@@ -115,7 +124,7 @@ that sends evidence:
 ## Checks
 
 Run `bun run typecheck`, `bun run test`, `bun run format:check`, and `bun run test:e2e` (the production build in
-headless Chromium, with stand-ins for LibreHours, Claude, and Google).
+headless Chromium, with stand-ins for LibreHours, Claude, Google, and idea-du-jour).
 
 ## Where things are
 
@@ -127,6 +136,7 @@ headless Chromium, with stand-ins for LibreHours, Claude, and Google).
 - `src/assistant/`: the `Assistant` interface and its one backend, Claude.
 - `src/calendar/`: the `CalendarSource` interface and its one backend, Google Calendar.
 - `src/calendars.ts`: connecting accounts, and keeping a copy of their events.
+- `src/captures/`: the `CaptureSource` interface and its one backend, idea-du-jour. `src/captures.ts` keeps the copy.
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
 - `src/sleep.ts`: the night before each day: guessing it, saving it, and what's skipped around it.
