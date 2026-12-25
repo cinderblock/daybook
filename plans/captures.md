@@ -20,6 +20,7 @@
 - [x] idea-du-jour: `read` tokens, on branch `read-tokens`, tried against a real build
 - [x] Copy review
 - [x] Push Daybook. Without the two settings nothing changes there.
-- [ ] Owner's yes: push idea-du-jour, which deploys it
-- [ ] Owner makes a read token on idea-du-jour's setup page
-- [ ] Owner's yes: the deployment's two new settings
+- [x] Push idea-du-jour (owner said yes)
+- [x] Deploy both new images: automatic, or sooner on the owner's yes
+- [x] Owner makes a read token on idea-du-jour's setup page
+- [x] Owner's yes: the deployment's two new settings
