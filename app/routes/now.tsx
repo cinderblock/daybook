@@ -6,12 +6,22 @@ import { z } from 'zod';
 
 import { assistant } from '../../src/assistant.server.ts';
 import { requireOwner } from '../../src/auth.server.ts';
-import { activePlan, checkIn, endPlan, likelyJobs, momentAt, quietNow } from '../../src/checkin.ts';
+import {
+  type Recent,
+  activePlan,
+  checkIn,
+  endPlan,
+  likelyJobs,
+  momentAt,
+  quietNow,
+  recentTime,
+} from '../../src/checkin.ts';
 import { calendars } from '../../src/calendars.server.ts';
 import { readAccounts } from '../../src/calendars.ts';
 import { config } from '../../src/config.server.ts';
 import { clearAnswer } from '../../src/days.ts';
 import { db } from '../../src/db.server.ts';
+import { addBlock } from '../../src/fill.ts';
 import { DeviceForm, addDevice, notify, removeDevice, vapidKeys, webPush } from '../../src/push.ts';
 import { Refused } from '../../src/refused.ts';
 import { MINUTE, formatRange, formatTime, workDateOf } from '../../src/time.ts';
@@ -32,6 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     today: workDateOf(now, config.timezone),
     timezone: config.timezone,
     since: quietNow(moment),
+    recent: recentTime(moment, config.timezone),
     plan: plan && { job: plan.job, note: plan.note, end: plan.endAt.getTime() },
     jobs: likelyJobs(db, moment),
     publicKey: vapidKeys(db).publicKey,
@@ -42,9 +53,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
+const optionalMoment = z.string().transform(s => (s ? z.coerce.number().int().parse(s) : null));
+
 const CheckInForm = z.object({
   /** The quiet stretch being filled. Empty: starting now. */
-  since: z.string().transform(s => (s ? z.coerce.number().int().parse(s) : null)),
+  since: optionalMoment,
   minutes: z.coerce
     .number()
     .int()
@@ -53,6 +66,13 @@ const CheckInForm = z.object({
   /** Empty: not work. */
   job: z.string().max(300),
   note: z.string().trim().max(500),
+});
+
+const FinishedForm = CheckInForm.omit({ since: true }).extend({
+  /** Empty: `minutes` before the end. */
+  start: optionalMoment,
+  /** Empty: now. */
+  end: optionalMoment,
 });
 
 export interface NowResult {
@@ -70,6 +90,14 @@ export async function action({ request }: Route.ActionArgs): Promise<NowResult> 
         const { since, minutes, job, note } = CheckInForm.parse(form);
         const done = { start: since ?? now, end: now + minutes * MINUTE, job: job || null };
         checkIn(db, { ...done, note }, now, config.timezone);
+        return { error: null, done };
+      }
+      case 'just-finished': {
+        const { start, minutes, job, note, ...times } = FinishedForm.parse(form);
+        const end = times.end ?? now;
+        if (end > now) throw new Refused('That ends in the future.');
+        const done = { start: start ?? end - minutes * MINUTE, end, job: job || null };
+        addBlock(db, workDateOf(done.start, config.timezone), { ...done, note }, now, config.timezone);
         return { error: null, done };
       }
       case 'undo': {
@@ -128,8 +156,9 @@ const AHEAD = [
 ];
 
 export default function Now({ loaderData }: Route.ComponentProps) {
-  const { today, timezone, since, plan, jobs, publicKey, hasAssistant, accounts, connected } = loaderData;
+  const { today, timezone, since, recent, plan, jobs, publicKey, hasAssistant, accounts, connected } = loaderData;
   const save = useFetcher<NowResult>();
+  const [finished, setFinished] = useState(false);
   const { revalidate } = useRevalidator();
   const done = save.data?.done;
 
@@ -186,16 +215,45 @@ export default function Now({ loaderData }: Route.ComponentProps) {
             </Group>
           </Alert>
         )}
-        <CheckInPanel
-          // Fresh after each answer, so nothing typed for one goes into the next.
-          key={`${since}-${done?.start}`}
-          since={since}
-          jobs={jobs}
-          today={today}
-          busy={save.state !== 'idle'}
-          onSave={values => save.submit({ intent: 'check-in', since: since ?? '', ...values }, { method: 'post' })}
-        />
-        {hasAssistant && <FillBox workDate={today} timezone={timezone} />}
+        {recent && (
+          <Chips
+            label="When"
+            value={finished ? 'finished' : 'now'}
+            options={[
+              { value: 'finished', label: 'Just finished' },
+              { value: 'now', label: since ? `Since ${formatTime(since, timezone)}` : 'Starting now' },
+            ]}
+            onChange={v => setFinished(v === 'finished')}
+          />
+        )}
+        {/* Fresh after each answer, so nothing typed for one goes into the next. */}
+        {recent && finished ? (
+          <FinishedPanel
+            key={`finished-${recent.end}-${done?.start}`}
+            recent={recent}
+            timezone={timezone}
+            jobs={jobs}
+            today={today}
+            busy={save.state !== 'idle'}
+            onSave={values => save.submit({ intent: 'just-finished', ...values }, { method: 'post' })}
+          />
+        ) : (
+          <CheckInPanel
+            key={`${since}-${done?.start}`}
+            since={since}
+            jobs={jobs}
+            today={today}
+            busy={save.state !== 'idle'}
+            onSave={values => save.submit({ intent: 'check-in', since: since ?? '', ...values }, { method: 'post' })}
+          />
+        )}
+        {hasAssistant && (
+          <FillBox
+            workDate={today}
+            timezone={timezone}
+            example="drawings since I got here, then 30 min fixing the printer"
+          />
+        )}
         <Notifications publicKey={publicKey} />
         {accounts && <Calendars accounts={accounts} connected={connected} />}
       </Stack>
@@ -203,16 +261,101 @@ export default function Now({ loaderData }: Route.ComponentProps) {
   );
 }
 
-interface FormProps {
-  since: number | null;
+interface ChipsProps {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
+function Chips({ label, value, options, onChange }: ChipsProps) {
+  return (
+    <RadioGroup className="field" value={value} onChange={onChange} orientation="horizontal">
+      <Label>{label}</Label>
+      <div className="chips">
+        {options.map(o => (
+          <Radio key={o.value} value={o.value} className="chip">
+            {o.label}
+          </Radio>
+        ))}
+      </div>
+    </RadioGroup>
+  );
+}
+
+interface What {
+  job: string;
+  note: string;
+}
+
+interface FormProps<T> {
   jobs: string[];
   today: string;
   busy: boolean;
-  onSave: (values: { minutes: number; job: string; note: string }) => void;
+  onSave: (values: What & T) => void;
 }
 
-function CheckInPanel({ since, jobs, today, busy, onSave }: FormProps) {
+type FinishedProps = FormProps<{ start: number | ''; end: number | ''; minutes: number }> & {
+  recent: Recent;
+  timezone: string;
+};
+
+/** Say what already happened, the latest first: each one saved moves the end back to where it began. */
+function FinishedPanel({ recent, timezone, onSave, ...rest }: FinishedProps) {
+  const { end, lengths, since } = recent;
+  const options = [
+    ...lengths.map(m => ({
+      value: `${m}`,
+      label: m < 60 ? `${m} min` : `${m / 60} h`,
+      start: '' as const,
+      minutes: m,
+    })),
+    ...since.map(({ at, place }) => ({
+      value: `since-${at}`,
+      label: `From ${formatTime(at, timezone)}${place ? ` (${place})` : ''}`,
+      start: at,
+      minutes: 0,
+    })),
+  ];
+  const [value, setValue] = useState(lengths.includes(60) ? '60' : '');
+  // Also when the one that was picked is no longer offered.
+  const chosen = options.find(o => o.value === value) ?? options[0]!;
+  return (
+    <>
+      <Chips
+        label={`Ending ${end ? `at ${formatTime(end, timezone)}` : 'now'}`}
+        value={chosen.value}
+        options={options}
+        onChange={setValue}
+      />
+      <WhatPanel
+        {...rest}
+        onSave={what => onSave({ ...what, start: chosen.start, end: end ?? '', minutes: chosen.minutes })}
+      />
+    </>
+  );
+}
+
+function CheckInPanel({ since, onSave, ...rest }: FormProps<{ minutes: number }> & { since: number | null }) {
   const [minutes, setMinutes] = useState(since ? 0 : 60);
+  const ahead = since ? [{ minutes: 0, label: 'Now' }, ...AHEAD] : AHEAD;
+  return (
+    <>
+      <Chips
+        label={since ? 'Until' : 'For the next'}
+        value={String(minutes)}
+        options={ahead.map(a => ({
+          value: String(a.minutes),
+          label: a.minutes && since ? `+${a.label}` : a.label,
+        }))}
+        onChange={v => setMinutes(Number(v))}
+      />
+      <WhatPanel {...rest} onSave={what => onSave({ ...what, minutes })} />
+    </>
+  );
+}
+
+function WhatPanel({ jobs, today, busy, onSave }: FormProps<object>) {
   const [note, setNote] = useState('');
   const [search, setSearch] = useState('');
   const all = useFetcher<typeof jobsLoader>();
@@ -220,43 +363,21 @@ function CheckInPanel({ since, jobs, today, busy, onSave }: FormProps) {
   const shown = words.length
     ? (all.data?.jobs ?? []).filter(j => words.every(w => j.toLowerCase().includes(w))).slice(0, 8)
     : jobs;
-  const ahead = since ? [{ minutes: 0, label: 'Now' }, ...AHEAD] : AHEAD;
 
   return (
     <>
-      <RadioGroup
-        className="field"
-        value={String(minutes)}
-        onChange={v => setMinutes(Number(v))}
-        orientation="horizontal"
-      >
-        <Label>{since ? 'Until' : 'For the next'}</Label>
-        <div className="chips">
-          {ahead.map(a => (
-            <Radio key={a.minutes} value={String(a.minutes)} className="chip">
-              {a.minutes && since ? `+${a.label}` : a.label}
-            </Radio>
-          ))}
-        </div>
-      </RadioGroup>
       <NoteField value={note} max={500} rows={1} onChange={setNote} />
       <div className="field" role="group" aria-label="What is it?">
         <span>Tap what it is to save</span>
         <div className="answers">
           {shown.map(j => (
-            <Button
-              key={j}
-              variant="default"
-              size="lg"
-              disabled={busy}
-              onClick={() => onSave({ minutes, job: j, note })}
-            >
+            <Button key={j} variant="default" size="lg" disabled={busy} onClick={() => onSave({ job: j, note })}>
               <span className="job">
                 <JobName job={j} />
               </span>
             </Button>
           ))}
-          <Button variant="default" size="lg" disabled={busy} onClick={() => onSave({ minutes, job: '', note })}>
+          <Button variant="default" size="lg" disabled={busy} onClick={() => onSave({ job: '', note })}>
             Not work
           </Button>
         </div>

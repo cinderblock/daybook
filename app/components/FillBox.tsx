@@ -9,7 +9,7 @@ import type { FillResult } from '../routes/day.fill.ts';
 import { JobName } from './JobPicker.tsx';
 
 /** Say what happened in plain words, then add the blocks that came out right. */
-export function FillBox({ workDate, timezone }: { workDate: string; timezone: string }) {
+export function FillBox({ workDate, timezone, example }: { workDate: string; timezone: string; example: string }) {
   const [words, setWords] = useState('');
   const ask = useFetcher<FillResult>();
   const action = `/day/${workDate}/fill`;
@@ -22,7 +22,7 @@ export function FillBox({ workDate, timezone }: { workDate: string; timezone: st
         <Label>Say what happened</Label>
         <TextArea rows={2} />
         <Hint slot="description" className="hint">
-          Such as “lunch till 1:30, then fixed the printer”
+          Such as “{example}”
         </Hint>
       </TextField>
       <Group>

@@ -22,6 +22,7 @@ Each request gives the date, what is already known about the day, their jobs by 
 
 - Cover only what they wrote about, in order, without overlaps.
 - Take times from their words first. Otherwise take them from what is known: a gap's edges, an arrival, or the end of the block before. Use "now" for something that just ended.
+- When they say how long recent things took but not when, the last one ends now, and each one before it ends where the next begins. "Since I got here" starts at the arrival. A known time beats a rough length, such as "about an hour".
 - What's on the calendar was planned, and may not have happened. Use its time and name only for something they wrote about.
 - Leave out anything already filled in, unless they are correcting it.
 - job is a number from the list, and only when their words or the day point to it. Use null for time that wasn't work, such as a meal, an errand, or a break.

@@ -6,12 +6,14 @@ import { type Db, schema } from './db/index.ts';
 import { type Moment, quietSince } from './nudge.ts';
 import { Refused } from './refused.ts';
 import { withJobs } from './sorting.ts';
-import { MINUTE, workDateOf } from './time.ts';
+import { MINUTE, dayStart, workDateOf } from './time.ts';
 import { MIN_GAP, quarterHours } from './timeline.ts';
 
 const { answer, day, line, span } = schema;
 const LONGEST = 12 * 60 * MINUTE;
 const RECENT_JOBS = 6;
+/** Minutes to offer for something that just finished. */
+const LENGTHS = [15, 30, 60, 90, 120];
 
 export interface CheckIn {
   start: number;
@@ -103,6 +105,36 @@ export function recentJobs(db: Db): string[] {
     .all();
   const lines = db.select({ job: line.job }).from(line).orderBy(desc(line.workDate), desc(line.hours)).limit(50).all();
   return [...new Set([...answered, ...lines].map(x => x.job!))].slice(0, RECENT_JOBS);
+}
+
+/** What can be offered for something that just finished. */
+export interface Recent {
+  /** When it ended: the start of what was already said about the time since. Null: now. */
+  end: number | null;
+  /** Minutes that fit before that. */
+  lengths: number[];
+  /** Moments it may have begun: getting to a place, or the end of what was said before it. */
+  since: { at: number; place: string | null }[];
+}
+
+/** The latest time nobody has spoken for, so that several things can be said one by one, the last one first. */
+export function recentTime({ spans, answers, now }: Moment, timezone: string): Recent | null {
+  let end = now;
+  for (const a of answers.toSorted((a, b) => b.end - a.end)) {
+    if (a.start < end && a.end > end - MIN_GAP) end = a.start;
+  }
+  const before = answers.filter(a => a.end <= end).map(a => a.end);
+  const from = Math.max(dayStart(workDateOf(now, timezone), timezone), ...before);
+  const here = spans.filter(s => s.kind !== 'activity' && s.start < end).sort((a, b) => b.start - a.start)[0];
+
+  const since: Recent['since'] = [];
+  if (here?.kind === 'place' && here.start > from && end - here.start >= MINUTE) {
+    since.push({ at: here.start, place: here.label });
+  }
+  if (before.includes(from)) since.push({ at: from, place: null });
+  const lengths = LENGTHS.filter(m => end - m * MINUTE >= from);
+  if (lengths.length + since.length === 0) return null;
+  return { end: end === now ? null : end, lengths, since };
 }
 
 /** Where a quiet stretch worth offering to fill began, if there is one. */

@@ -1,8 +1,9 @@
 import { beforeEach, expect, test } from 'bun:test';
 
-import { activePlan, checkIn, endPlan, momentAt, quietNow, recentJobs } from './checkin.ts';
+import { activePlan, checkIn, endPlan, momentAt, quietNow, recentJobs, recentTime } from './checkin.ts';
 import { Evidence, publishDay, readDay } from './days.ts';
 import { type Db, openDb, schema } from './db/index.ts';
+import { addBlock } from './fill.ts';
 import { runNudges } from './nudger.ts';
 import { type Delivery, type Message, addDevice, vapidKeys } from './push.ts';
 
@@ -163,4 +164,32 @@ test('a private event is not named in a notification', async () => {
   report('10:35');
   await nudge('10:35');
   expect(inbox[0]!.title).toBe('Private event, 10:00–10:30 AM');
+});
+
+test('what just finished is said backward, down to getting there', () => {
+  report('11:20');
+  const recent = (hhmm: string) => recentTime(momentAt(db, at(hhmm), TZ), TZ);
+  const add = (start: string, end: string) =>
+    addBlock(db, DAY, { start: at(start), end: at(end), job: WIDGET, note: '' }, at('11:30'), TZ);
+  const arrived = { at: at('09:00'), place: 'Office' };
+  expect(recent('11:30')).toEqual({ end: null, lengths: [15, 30, 60, 90, 120], since: [arrived] });
+  add('11:00', '11:30');
+  // A few minutes later, the time before it is still next.
+  expect(recent('11:35')).toEqual({ end: at('11:00'), lengths: [15, 30, 60, 90, 120], since: [arrived] });
+  add('10:00', '11:00');
+  expect(recent('11:35')).toEqual({ end: at('10:00'), lengths: [15, 30, 60, 90, 120], since: [arrived] });
+  add('09:00', '10:00');
+  expect(recent('11:35')).toMatchObject({ end: at('09:00'), since: [] });
+  // Once there's something new to say, it starts from now again, and stops at what was said.
+  expect(recent('12:10')).toEqual({ end: null, lengths: [15, 30], since: [{ at: at('11:30'), place: null }] });
+});
+
+test('what just finished ends where a plan still running began', () => {
+  checkIn(db, { start: at('14:00'), end: at('16:00'), job: WIDGET, note: '' }, at('14:00'), TZ);
+  expect(recentTime(momentAt(db, at('14:30'), TZ), TZ)).toMatchObject({ end: at('14:00'), since: [] });
+});
+
+test('nothing just finished as the day begins', () => {
+  expect(recentTime(momentAt(db, at('06:10'), TZ), TZ)).toBeNull();
+  expect(recentTime(momentAt(db, at('06:20'), TZ), TZ)).toEqual({ end: null, lengths: [15], since: [] });
 });

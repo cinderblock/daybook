@@ -612,3 +612,42 @@ test('it can be installed, and says when it is offline', async ({ page, context,
   await page.goto('/signin');
   await expect(page.getByRole('heading', { name: "You're offline" })).toBeVisible();
 });
+
+test('saying what just finished, the latest first', async ({ page, request }) => {
+  const now = Date.now();
+  const today = workDateOf(now, appEnv.TIMEZONE);
+  test.skip(now - atClock(today, '06:00', appEnv.TIMEZONE)! < 2 * 3_600_000, 'The day has only just begun');
+  const iso = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+  const stay = { kind: 'place', start: iso(80), end: iso(0), label: 'Workshop', workplace: true };
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['recent'], keylessEnv)}` };
+  const url = keylessEnv.PUBLIC_BASE_URL;
+  const data = { spans: [stay], lines: [], coveredTo: iso(0) };
+  expect((await request.put(`${url}/api/ingest/${today}`, { data, headers })).status()).toBe(200);
+
+  await signIn(page, keylessEnv);
+  await page.goto(`${url}/now`);
+  // An earlier test may have left a plan running here.
+  const running = page.getByRole('button', { name: 'Done now' });
+  await expect(page.getByLabel('Note')).toBeVisible();
+  if (await running.isVisible()) {
+    await running.click();
+    await expect(running).toBeHidden();
+  }
+  await page.getByText('Just finished', { exact: true }).click();
+  await page.getByText('30 min', { exact: true }).click();
+  await page.getByLabel('Note').fill('Sorted screws');
+  await page.screenshot({ path: 'test-results/just-finished.png', fullPage: true });
+  await page.getByRole('button', { name: 'Not work' }).click();
+  await expect(page.getByRole('status')).toContainText('Not work');
+  await expect(page.getByLabel('Note')).toHaveValue('');
+
+  await expect(page.getByText(/^Ending at \d/)).toBeVisible();
+  await page.getByText(/^From .* \(Workshop\)$/).click();
+  await page.getByLabel('Note').fill('Built a shelf');
+  await page.screenshot({ path: 'test-results/just-finished-before.png', fullPage: true });
+  await page.getByRole('button', { name: 'Not work' }).click();
+  await expect(page.getByLabel('Note')).toHaveValue('');
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByText('Not work: Sorted screws')).toBeVisible();
+  await expect(page.getByText('Not work: Built a shelf')).toBeVisible();
+});

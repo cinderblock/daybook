@@ -87,7 +87,12 @@ export function Feed({
           closeButtonProps={{ 'aria-label': 'Close' }}
           classNames={{ content: 'sheet' }}
         >
-          <FillBox key={filling.date} workDate={filling.date} timezone={shared.timezone} />
+          <FillBox
+            key={filling.date}
+            workDate={filling.date}
+            timezone={shared.timezone}
+            example="lunch till 1:30, then fixed the printer"
+          />
         </Drawer>
       )}
     </Container>
