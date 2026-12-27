@@ -18,7 +18,7 @@
 ## Steps
 
 - [x] App, tests, and README
-- [ ] Copy review of the new words
+- [x] Copy review of the new words
 - [ ] Push
 - [ ] Deploy
 - [ ] Teach the publisher's review to read and sort them

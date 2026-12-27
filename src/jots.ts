@@ -16,7 +16,7 @@ export function saveJot(db: Db, { id, text }: { id: string; text: string }, now:
   const workDate = workDateOf(now, timezone);
   db.transaction(tx => {
     const old = tx.select().from(jot).where(eq(jot.id, id)).get();
-    if (old?.sortedAt) throw new Refused('That was already sorted. Reload to write something new.');
+    if (old?.sortedAt) throw new Refused('This note was already sorted. Reload to write a new one.');
     if (old) {
       tx.update(jot).set({ text }).where(eq(jot.id, id)).run();
       return;

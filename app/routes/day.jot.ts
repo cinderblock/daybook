@@ -9,7 +9,7 @@ import { isWorkDate } from '../../src/time.ts';
 import { type FillResult, suggest } from '../suggest.server.ts';
 import type { Route } from './+types/day.jot';
 
-const Words = z.string().trim().min(1, 'Say what happened first.').max(2000);
+const Words = z.string().trim().min(1, 'Write what you did first.').max(2000);
 
 export interface JotResult extends FillResult {
   did: 'save' | 'suggest' | 'sorted' | 'drop';
@@ -29,7 +29,7 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Jot
     if (did === 'drop') dropJot(db, id);
     if (did !== 'suggest') return { did, error: null };
     const jot = readJot(db, id);
-    if (!jot) throw new Refused('That was already sorted.');
+    if (!jot) throw new Refused('This note was already sorted.');
     return { did, ...(await suggest(jot.workDate, jot.text, jot.at.getTime())) };
   } catch (error) {
     if (error instanceof z.ZodError) return { did, error: error.issues[0]!.message };

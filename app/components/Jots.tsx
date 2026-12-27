@@ -55,7 +55,7 @@ export function JotBox({ workDate, timezone, hasAssistant }: Props) {
         <Label>What did you do?</Label>
         <TextArea rows={3} />
         <Hint slot="description" className="hint">
-          It can cover several jobs, such as “30 min fixing the printer, and a couple of hours cleaning before that”
+          It can cover several jobs, such as “30 min fixing the printer, and a couple of hours cleaning before that”.
         </Hint>
       </TextField>
       <Group>
@@ -64,7 +64,7 @@ export function JotBox({ workDate, timezone, hasAssistant }: Props) {
           loading={save.busy || sort.busy}
           onClick={() => save.send('save', id, words)}
         >
-          {!hasAssistant ? 'Save to sort later' : savedId ? 'Save and suggest again' : 'Save and suggest blocks'}
+          {!hasAssistant ? 'Save to sort later' : savedId ? 'Update and suggest again' : 'Save and suggest blocks'}
         </Button>
         {hasAssistant && savedId && (
           <Button
@@ -75,7 +75,7 @@ export function JotBox({ workDate, timezone, hasAssistant }: Props) {
               startOver();
             }}
           >
-            Write something else
+            Write another
           </Button>
         )}
       </Group>
@@ -113,7 +113,7 @@ export function JotBox({ workDate, timezone, hasAssistant }: Props) {
               save.send('sorted', id);
             }}
           >
-            Add that above and save again.
+            Add that above and update.
           </Suggestions>
         )}
       </div>
@@ -157,7 +157,7 @@ function JotForm({ jot, workDate, timezone, hasAssistant, onClose }: SheetProps 
     <Stack>
       <Text style={{ whiteSpace: 'pre-wrap' }}>{jot.text}</Text>
       <Text size="sm" c="dimmed">
-        Once its time is filled in, mark it as sorted. A review that sends this day can do both.
+        Once the time is filled in, mark it as sorted. The computer that sends your days can do both.
       </Text>
       {!busy && result?.error && (
         <Alert color="red" role="alert">
@@ -172,7 +172,7 @@ function JotForm({ jot, workDate, timezone, hasAssistant, onClose }: SheetProps 
           timezone={timezone}
           onAllAdded={() => send('sorted', jot.id)}
         >
-          Fill it in by hand on the timeline.
+          Add the time by hand on the timeline.
         </Suggestions>
       )}
       <Group>

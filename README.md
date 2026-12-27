@@ -14,7 +14,7 @@ the next earlier or later day with a gap.
 
 ## How a day gets here
 
-A computer sends each day's evidence, already judged, with a token made for that:
+A computer sends each day's evidence, already judged, with its own token:
 
     PUT /api/ingest/2026-01-13    Authorization: Bearer bfi_…
 
@@ -33,12 +33,12 @@ They show when you tap the gap. Other people may be in them, so only you can ope
 they're deleted after four days. They're files in a folder named after the database with `-stills` added, so a backup of
 the database doesn't keep them. Leave that folder out of other backups.
 
-The token can also read what a review needs before it sends a day: the notes still to sort (see Nudges), and the time
-already filled in. It can't read anything else.
+The token can also read what the computer needs before it sends a day: the notes still to sort (see Nudges), and the time
+already filled in. Those and the gaps are all it can read.
 
     GET /api/ingest/2026-01-13    {"unsorted": [{"id", "at", "text"}], "filled": [{"start", "end", "job", "hours", "note"}]}
 
-Send what a note says as spans and lines, leave out what's already filled in, and list its `id` in `sorted`. It then
+In the `PUT`, turn each note into spans and lines, skip time that's already filled in, and list its `id` in `sorted` so it
 leaves the timeline.
 
 A day still under way can be sent every few minutes with `coveredTo`, the time up to which it's complete. Then Daybook
@@ -46,9 +46,9 @@ can nudge.
 
 ## Nudges
 
-Use `/now` to say what you're doing or about to do, and “Just finished” for what you already did. Write it in your own
-words, even when it covers several jobs. It's saved as a note on the timeline, without adding hours, until it's sorted:
-with Claude's suggestions, by hand, or by the computer that sends your days.
+Use `/now` to say what you're doing or about to do. Under “Just finished”, write what you already did in your own words,
+even when it covers several jobs. It's saved as a note on the timeline, without adding hours, until it's sorted: with
+Claude's suggestions, by hand, or by the computer that sends your days.
 
 Or add one job at a time. Pick how long it took, or when it started, such as when you arrived. To add several, start with
 the latest: each one you save moves the end back to where that one started.

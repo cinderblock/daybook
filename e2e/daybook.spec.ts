@@ -718,7 +718,7 @@ test('writing what just finished, with suggestions', async ({ page, request }) =
     question: null,
   };
   await request.post(`${claudeUrl}/next`, { data: { reply } });
-  await page.getByRole('button', { name: 'Save and suggest again' }).click();
+  await page.getByRole('button', { name: 'Update and suggest again' }).click();
   await page.getByRole('button', { name: 'Add 6:10–7:00 AM' }).click();
   await page.screenshot({ path: 'test-results/write-it-suggested.png', fullPage: true });
   await expect(page.getByText(/^Saved\. It stays/)).toBeVisible();
