@@ -20,6 +20,7 @@
 - [x] App, tests, and README
 - [x] Copy review of the new words
 - [x] Push (`f7f436e`)
-- [ ] Deploy
-- [x] Teach the publisher's review to read and sort them (try it once this is live)
+- [x] Deploy (`c7e115c`)
+- [x] Teach the publisher's review to read and sort them. Reading works on the live site; the first note it splits is still to come
 - [ ] Claude key on the live install (the owner makes the key)
+- [ ] A nudge arrives on an iPhone. Apple refused one with `400 {"reason":"BadWebPushTopic"}`; `c7e115c` changes the topic, which is the likely cause
