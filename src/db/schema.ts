@@ -271,8 +271,8 @@ export const device = sqliteTable('device', {
 
 export const nudge = sqliteTable('nudge', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  kind: text('kind', { enum: ['quiet', 'plan', 'event'] }).notNull(),
-  /** When the quiet began, or when the plan or event ended. */
+  kind: text('kind', { enum: ['quiet', 'plan', 'event', 'unsent'] }).notNull(),
+  /** When the quiet began, when the plan or event ended, or when the oldest unsent day began. */
   about: at('about').notNull(),
   sentAt: at('sent_at').notNull(),
 });

@@ -63,7 +63,8 @@ function eventOver(moment: Moment): CalendarEvent | null {
 export type Nudge =
   | { kind: 'quiet'; about: number; /** What came before it. */ job: string | null }
   | { kind: 'plan'; about: number; job: string | null; note: string }
-  | { kind: 'event'; about: number; event: CalendarEvent };
+  | { kind: 'event'; about: number; event: CalendarEvent }
+  | { kind: 'unsent'; about: number; /** The oldest first. */ days: string[] };
 
 export function nudgeDue(moment: Moment, sent: { kind: Nudge['kind']; about: number; at: number }[]): Nudge | null {
   const { now, answers, spans, coveredTo } = moment;
@@ -85,7 +86,7 @@ export function nudgeDue(moment: Moment, sent: { kind: Nudge['kind']; about: num
   const since = quietSince(moment);
   if (since === null || coveredTo! - since < QUIET) return null;
   // One nudge per quiet stretch, even if a later report moves its start a little.
-  if (sent.some(n => n.at > since)) return null;
+  if (sent.some(n => n.kind !== 'unsent' && n.at > since)) return null;
   const last = later.filter(s => s.end <= since).sort((a, b) => b.end - a.end)[0];
   return { kind: 'quiet', about: since, job: last?.job ?? null };
 }

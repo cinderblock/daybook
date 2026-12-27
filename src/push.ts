@@ -8,11 +8,15 @@ const { device, setting } = schema;
 const KEYS = 'vapid';
 /** A new nudge replaces one that wasn't delivered yet. Apple refused `nudge`, whose length no Base64 text can have. */
 const TOPIC = 'checkins';
+/** Kept apart, so a check-in nudge doesn't replace it. */
+const LASTING_TOPIC = 'finished';
 
 export interface Message {
   title: string;
   body: string;
   url: string;
+  /** Still worth showing hours later, unlike a question about right now. */
+  lasting?: boolean;
 }
 export type Delivery = 'sent' | 'gone' | { error: string };
 /** Hands one message to one browser's push service. Tests use one that only remembers. */
@@ -37,7 +41,13 @@ export const webPush =
       await webpush.sendNotification(
         { endpoint: to.endpoint, keys: { p256dh: to.p256dh, auth: to.auth } },
         JSON.stringify(message),
-        { vapidDetails: { subject, ...vapidKeys(db) }, TTL: 30 * 60, topic: TOPIC, urgency: 'high', timeout: 15_000 },
+        {
+          vapidDetails: { subject, ...vapidKeys(db) },
+          TTL: message.lasting ? 12 * 60 * 60 : 30 * 60,
+          topic: message.lasting ? LASTING_TOPIC : TOPIC,
+          urgency: 'high',
+          timeout: 15_000,
+        },
       );
       return 'sent';
     } catch (error) {

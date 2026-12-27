@@ -55,8 +55,9 @@ the latest: each one you save moves the end back to where that one started.
 
 With notifications turned on there, Daybook asks once after 45 quiet minutes at a workplace, and when something planned
 is up. It stays quiet when reports are more than 20 minutes old. A calendar event holds off the first kind. When one
-ends and leaves a gap at a workplace, Daybook asks once what it was for. On an iPhone this needs Daybook on the Home
-Screen. The push keys are made on first use and kept in the database.
+ends and leaves a gap at a workplace, Daybook asks once what it was for. While finished days have hours to send, you get
+one nudge a day, from 10 AM. Tapping it opens the oldest. Days still under way or not yet reviewed don't count. On an
+iPhone this needs Daybook on the Home Screen. The push keys are made on first use and kept in the database.
 
 ## Sleep
 

@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
 
 import { activePlan, checkIn, endPlan, momentAt, quietNow, recentJobs, recentTime } from './checkin.ts';
 import { Evidence, publishDay, readDay } from './days.ts';
@@ -164,6 +165,37 @@ test('a private event is not named in a notification', async () => {
   report('10:35');
   await nudge('10:35');
   expect(inbox[0]!.title).toBe('Private event, 10:00–10:30 AM');
+});
+
+test('finished days still to send are asked about once a day, until they are sent', async () => {
+  const lines = [{ job: WIDGET, hours: 2, note: '' }];
+  const publish = (date: string, coveredTo: string | null = null) =>
+    publishDay(db, date, Evidence.parse({ spans: [], lines, coveredTo }), TZ);
+  const markSent = (date: string) =>
+    db.update(schema.line).set({ sentAt: new Date() }).where(eq(schema.line.workDate, date)).run();
+  const later = (days: number) => runNudges(db, send, at('10:00') + days * 24 * 3_600_000, TZ);
+  publish('2026-01-10');
+  publish('2026-01-11');
+  // Still waiting for its review, and still under way.
+  publish('2026-01-12', '2026-01-12T17:00:00-08:00');
+  publish(DAY);
+  expect(await nudge('09:59')).toBeNull();
+  expect(await nudge('10:00')).toMatchObject({ kind: 'unsent', days: ['2026-01-10', '2026-01-11'] });
+  expect(inbox[0]).toMatchObject({ url: '/day/2026-01-10', lasting: true });
+  expect(await nudge('15:00')).toBeNull();
+  markSent('2026-01-10');
+  markSent(DAY);
+  expect(await later(1)).toMatchObject({ kind: 'unsent', days: ['2026-01-11'] });
+  markSent('2026-01-11');
+  expect(await later(2)).toBeNull();
+});
+
+test('asking about days to send does not use up a quiet nudge', async () => {
+  publishDay(db, '2026-01-12', Evidence.parse({ spans: [], lines: [{ job: WIDGET, hours: 1, note: '' }] }), TZ);
+  report('10:20');
+  expect(await nudge('10:20')).toMatchObject({ kind: 'unsent' });
+  report('10:50');
+  expect(await nudge('10:50')).toMatchObject({ kind: 'quiet' });
 });
 
 test('what just finished is said backward, down to getting there', () => {

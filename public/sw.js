@@ -16,13 +16,13 @@ self.addEventListener('fetch', event => {
 });
 
 self.addEventListener('push', event => {
-  const { title, body, url } = event.data.json();
+  const { title, body, url, lasting } = event.data.json();
   event.waitUntil(
-    // One tag, so a newer nudge replaces the one before.
+    // One tag for each sort, so a newer nudge replaces the one before.
     self.registration.showNotification(title, {
       body,
       icon: '/icons/icon-192.png',
-      tag: 'nudge',
+      tag: lasting ? 'unsent' : 'nudge',
       renotify: true,
       data: { url },
     }),

@@ -36,7 +36,8 @@ export function Notifications({ publicKey }: { publicKey: string }) {
         Nudges
       </Title>
       <Text size="sm" c="dimmed" mb="xs">
-        A notification after 45 quiet minutes at work, or when something you planned is up.
+        A notification after 45 quiet minutes at work, when something you planned is up, and once a day from 10 AM while
+        finished days have hours to send.
       </Text>
       {state && WHY_NOT[state] && <Text size="sm">{WHY_NOT[state]}</Text>}
       <Group gap="xs">

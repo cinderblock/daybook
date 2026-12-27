@@ -209,6 +209,19 @@ export function nearestGap(db: Db, workDate: string, toward: 'earlier' | 'later'
   return days.find(({ d }) => readDay(db, d, now)?.timeline?.marks.some(m => m.kind === 'gap'))?.d ?? null;
 }
 
+/** Finished days before this one with hours still to send, the oldest first. One still arriving hasn't been reviewed. */
+export function unsentDays(db: Db, before: string): string[] {
+  const days = db
+    .selectDistinct({ d: line.workDate })
+    .from(line)
+    .innerJoin(day, eq(day.workDate, line.workDate))
+    .where(and(lt(line.workDate, before), isNull(line.sentAt), isNull(day.coveredTo)))
+    .orderBy(asc(line.workDate))
+    .all();
+  // A line can be down to no hours, with nothing left to send.
+  return days.map(({ d }) => d).filter(d => readDay(db, d)?.lines.some(l => !l.sent));
+}
+
 const sentAlready = () => new Refused('That job is already in LibreHours for this day. Change it there.');
 export const isSent = (db: Db, workDate: string, job: string | null) =>
   job !== null &&
