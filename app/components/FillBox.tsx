@@ -1,11 +1,11 @@
 import { Alert, Button, Group, Stack, Text } from '@mantine/core';
-import { useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Label, Text as Hint, TextArea, TextField } from 'react-aria-components';
 import { useFetcher } from 'react-router';
 
 import type { Proposal } from '../../src/fill.ts';
 import { formatRange } from '../../src/time.ts';
-import type { FillResult } from '../routes/day.fill.ts';
+import type { FillResult } from '../suggest.server.ts';
 import { JobName } from './JobPicker.tsx';
 
 /** Say what happened in plain words, then add the blocks that came out right. */
@@ -41,34 +41,72 @@ export function FillBox({ workDate, timezone, example }: { workDate: string; tim
           </Alert>
         )}
         {!busy && proposal && (
-          <>
-            {proposal.question && (
-              <Alert mb="sm" title={proposal.question}>
-                Add that above and try again.
-              </Alert>
-            )}
-            {proposal.blocks.length === 0 && !proposal.question && <Text>No blocks to add.</Text>}
-            {proposal.blocks.length > 0 && (
-              <Text size="sm" c="dimmed">
-                Suggested, not saved yet
-              </Text>
-            )}
-            <ul className="lines">
-              {proposal.blocks.map(b => (
-                <Block key={`${proposal.id}-${b.start}`} block={b} action={action} timezone={timezone} />
-              ))}
-            </ul>
-          </>
+          <Suggestions key={proposal.id} proposal={proposal} action={action} timezone={timezone}>
+            Add that above and try again.
+          </Suggestions>
         )}
       </div>
     </Stack>
   );
 }
 
-function Block({ block, action, timezone }: { block: Proposal['blocks'][number]; action: string; timezone: string }) {
+interface SuggestionsProps {
+  proposal: Proposal;
+  /** Where a block is added. */
+  action: string;
+  timezone: string;
+  /** Every block has been added, and nothing is left to ask. */
+  onAllAdded?: () => void;
+  /** What to do about a question. */
+  children: ReactNode;
+}
+
+/** Blocks to add one by one. Give it the proposal's id as its key. */
+export function Suggestions({ proposal, action, timezone, onAllAdded, children }: SuggestionsProps) {
+  const { blocks, question } = proposal;
+  const [added, setAdded] = useState(0);
+  const complete = added > 0 && added === blocks.length && !question;
+  useEffect(() => {
+    if (complete) onAllAdded?.();
+    // Once, when the last one is in.
+  }, [complete]);
+  return (
+    <>
+      {question && (
+        <Alert mb="sm" title={question}>
+          {children}
+        </Alert>
+      )}
+      {blocks.length === 0 && !question && <Text>No blocks to add.</Text>}
+      {blocks.length > 0 && (
+        <Text size="sm" c="dimmed">
+          Suggested, not added yet
+        </Text>
+      )}
+      <ul className="lines">
+        {blocks.map(b => (
+          <Block key={b.start} block={b} action={action} timezone={timezone} onAdded={() => setAdded(n => n + 1)} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+interface BlockProps {
+  block: Proposal['blocks'][number];
+  action: string;
+  timezone: string;
+  onAdded: () => void;
+}
+
+function Block({ block, action, timezone, onAdded }: BlockProps) {
   const { start, end, job, note, recorded } = block;
   const add = useFetcher<FillResult>();
   const added = add.data?.error === null;
+  useEffect(() => {
+    if (added) onAdded();
+    // Once: it can't be added again.
+  }, [added]);
   const when = formatRange(start, end, timezone);
   return (
     <li>

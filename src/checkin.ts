@@ -3,6 +3,7 @@ import { type SQL, and, desc, eq, gt, isNotNull, lt, lte } from 'drizzle-orm';
 import { eventsOn } from './calendars.ts';
 import { answerGap, clearAnswer, isSent } from './days.ts';
 import { type Db, schema } from './db/index.ts';
+import { jotsOn } from './jots.ts';
 import { type Moment, quietSince } from './nudge.ts';
 import { Refused } from './refused.ts';
 import { withJobs } from './sorting.ts';
@@ -35,6 +36,7 @@ export function momentAt(db: Db, now: number, timezone: string): Moment {
     spans: withJobs(db, workDate, db.select().from(span).where(eq(span.workDate, workDate)).all().map(timed)),
     answers: db.select().from(answer).where(eq(answer.workDate, workDate)).all().map(timed),
     events: eventsOn(db, workDate),
+    said: jotsOn(db, workDate).map(j => j.at),
     coveredTo: db.select().from(day).where(eq(day.workDate, workDate)).get()?.coveredTo?.getTime() ?? null,
     now,
   };

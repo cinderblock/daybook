@@ -289,7 +289,7 @@
 .mark-event .pick {
   color: var(--mantine-color-text);
 }
-.mark-gap .pick {
+:is(.mark-gap, .mark-jot) .pick {
   background: color-mix(in srgb, var(--gap) 20%, var(--page));
 }
 .also {

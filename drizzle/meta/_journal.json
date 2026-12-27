@@ -50,6 +50,13 @@
       "when": 1798190857506,
       "tag": "0006_complete_lady_ursula",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798344611924,
+      "tag": "0007_hard_pyro",
+      "breakpoints": true
     }
   ]
 }

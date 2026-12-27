@@ -27,6 +27,13 @@ export interface CaptureIn {
   url: string;
 }
 
+/** What someone wrote about their time, still to be sorted into jobs. */
+export interface JotIn {
+  id: string;
+  at: number;
+  text: string;
+}
+
 export type State = 'work' | 'personal' | 'gap' | 'none';
 export interface Segment {
   start: number;
@@ -44,10 +51,12 @@ export interface Mark {
   start: number;
   /** Null for a moment, such as arriving somewhere. */
   end: number | null;
-  kind: 'work' | 'personal' | 'gap' | 'answer' | 'place' | 'event' | 'capture';
+  kind: 'work' | 'personal' | 'gap' | 'answer' | 'place' | 'event' | 'capture' | 'jot';
   text: string;
   /** On a capture: what it was filed as, and where it opens. */
   capture?: { kind: string; url: string };
+  /** On a jot: its id. */
+  jot?: string;
   /** On a gap: the calendar events in it, cut to fit. */
   events?: CalendarEvent[];
   /** On an event: marked private in the calendar. */
@@ -85,12 +94,13 @@ export function buildTimeline(
   calendar: CalendarEvent[] = [],
   now = Infinity,
   captures: CaptureIn[] = [],
+  jots: JotIn[] = [],
 ): Timeline | null {
   // What's still to come hasn't happened.
   const events = calendar.filter(e => e.start <= now);
   const activity = spans.filter(s => s.kind === 'activity' && s.end > s.start);
   const where = spans.filter(s => s.kind !== 'activity').sort((a, b) => a.start - b.start);
-  const moments = captures.map(c => ({ ...c, start: c.at, end: c.at }));
+  const moments = [...captures, ...jots].map(({ at }) => ({ start: at, end: at }));
   // A night at home runs to the end of the day; only activity, moves and time at work are worth drawing.
   const drawn = [
     ...activity,
@@ -152,6 +162,8 @@ export function buildTimeline(
   for (const { at, kind, text, url } of captures) {
     marks.push({ start: at, end: null, kind: 'capture', text, capture: { kind, url } });
   }
+
+  for (const { id, at, text } of jots) marks.push({ start: at, end: null, kind: 'jot', text, jot: id });
 
   const outsideAnswers = segments.filter(s => !answers.some(a => overlap(a, s) > 0));
   for (const b of bridge(outsideAnswers.filter(s => s.state === 'work'))) {

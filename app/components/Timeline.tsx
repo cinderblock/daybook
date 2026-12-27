@@ -118,6 +118,13 @@ function MarkLabel({ mark, timezone, onPick }: { mark: Mark; timezone: string; o
       </Button>
     );
   }
+  if (mark.kind === 'jot') {
+    return (
+      <Button className="pick" onPress={() => onPick(mark)}>
+        {time} <b>To sort:</b> {mark.text}
+      </Button>
+    );
+  }
   if (mark.kind === 'capture') {
     const { kind, url } = mark.capture!;
     return (

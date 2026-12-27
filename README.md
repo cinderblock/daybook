@@ -14,7 +14,7 @@ the next earlier or later day with a gap.
 
 ## How a day gets here
 
-A computer sends each day's evidence, already judged, with a token that can only send:
+A computer sends each day's evidence, already judged, with a token made for that:
 
     PUT /api/ingest/2026-01-13    Authorization: Bearer bfi_…
 
@@ -33,14 +33,25 @@ They show when you tap the gap. Other people may be in them, so only you can ope
 they're deleted after four days. They're files in a folder named after the database with `-stills` added, so a backup of
 the database doesn't keep them. Leave that folder out of other backups.
 
+The token can also read what a review needs before it sends a day: the notes still to sort (see Nudges), and the time
+already filled in. It can't read anything else.
+
+    GET /api/ingest/2026-01-13    {"unsorted": [{"id", "at", "text"}], "filled": [{"start", "end", "job", "hours", "note"}]}
+
+Send what a note says as spans and lines, leave out what's already filled in, and list its `id` in `sorted`. It then
+leaves the timeline.
+
 A day still under way can be sent every few minutes with `coveredTo`, the time up to which it's complete. Then Daybook
 can nudge.
 
 ## Nudges
 
-Use `/now` to say what you're doing or about to do, and “Just finished” for what you already did. Pick how long it took,
-or when it started, such as when you arrived. To add several things, start with the latest: each one you save moves the
-end back to where that one started.
+Use `/now` to say what you're doing or about to do, and “Just finished” for what you already did. Write it in your own
+words, even when it covers several jobs. It's saved as a note on the timeline, without adding hours, until it's sorted:
+with Claude's suggestions, by hand, or by the computer that sends your days.
+
+Or add one job at a time. Pick how long it took, or when it started, such as when you arrived. To add several, start with
+the latest: each one you save moves the end back to where that one started.
 
 With notifications turned on there, Daybook asks once after 45 quiet minutes at a workplace, and when something planned
 is up. It stays quiet when reports are more than 20 minutes old. A calendar event holds off the first kind. When one
@@ -91,9 +102,9 @@ never add hours, and they aren't sent to LibreHours or Claude.
 
 ## Claude (optional)
 
-With `ANTHROPIC_API_KEY` set, a box on `/now`, and under “What happened?” for the day you're looking at, takes plain
-words, such as "lunch till 1:30, then fixed the printer", and proposes blocks of time. Nothing is saved until you add a
-block. Claude is sent the words, the date and time, your job names, and that day's timeline: times, activity names,
+With `ANTHROPIC_API_KEY` set, “What happened?” takes plain words about the day you're looking at, such as "lunch till
+1:30, then fixed the printer", and proposes blocks of time. So does “Just finished” on `/now`. No hours are added until you
+add a block. Claude is sent the words, the date and time, your job names, and that day's timeline: times, activity names,
 jobs, place names, notes you've filled in, and the titles and times of calendar events, except private ones. It never
 sees coordinates.
 
@@ -140,6 +151,7 @@ headless Chromium, with stand-ins for LibreHours, Claude, Google, and idea-du-jo
 - `src/calendar/`: the `CalendarSource` interface and its one backend, Google Calendar.
 - `src/calendars.ts`: connecting accounts, and keeping a copy of their events.
 - `src/captures/`: the `CaptureSource` interface and its one backend, idea-du-jour. `src/captures.ts` keeps the copy.
+- `src/jots.ts`: notes still to be sorted into jobs.
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
 - `src/sleep.ts`: the night before each day: guessing it, saving it, and what's skipped around it.

@@ -68,6 +68,7 @@ function knownLines(db: Db, workDate: string, timezone: string): string[] {
     event: 'On the calendar',
     place: '',
     capture: '',
+    jot: '',
   };
   return [
     ...view.timeline.places.map(p => ({
@@ -75,7 +76,7 @@ function knownLines(db: Db, workDate: string, timezone: string): string[] {
       text: `${range(p)} ${p.color === null ? '' : 'At: '}${p.label}`,
     })),
     ...view.timeline.marks
-      // A private event is the owner's business, and so is a capture, which has no end either.
+      // A private event is the owner's business, and so is a capture. Neither a capture nor a jot has an end.
       .filter(m => m.end !== null && !m.private)
       .map(m => ({
         at: m.start,

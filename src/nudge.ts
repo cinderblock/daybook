@@ -17,6 +17,8 @@ export interface Moment {
   spans: SpanIn[];
   answers: (AnswerIn & { planned: boolean })[];
   events: CalendarEvent[];
+  /** When something was written about the time before it, still to be sorted. */
+  said: number[];
   /** Everything up to here has been reported. Null: nothing live is arriving. */
   coveredTo: number | null;
   now: number;
@@ -33,11 +35,11 @@ function stay({ spans, coveredTo, now }: Moment): SpanIn | null {
 
 /** Since when nothing accounts for the time at the workplace someone is at now. Null: nothing to ask. */
 export function quietSince(moment: Moment): number | null {
-  const { spans, answers, events, coveredTo, now } = moment;
+  const { spans, answers, events, said, coveredTo, now } = moment;
   const here = stay(moment);
   if (!here) return null;
   const known = [...spans.filter(s => s.kind === 'activity'), ...answers, ...events].filter(s => s.start <= now);
-  const since = Math.max(here.start, ...known.map(s => s.end));
+  const since = Math.max(here.start, ...said, ...known.map(s => s.end));
   return since < coveredTo! ? since : null;
 }
 

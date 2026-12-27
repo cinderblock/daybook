@@ -146,6 +146,21 @@ export const answer = sqliteTable(
   t => [uniqueIndex('answer_gap').on(t.workDate, t.startAt)],
 );
 
+/** What someone wrote about their time, kept as it is until it's sorted into jobs. */
+export const jot = sqliteTable(
+  'jot',
+  {
+    id: text('id').primaryKey(),
+    workDate: text('work_date').notNull(),
+    /** When it was written, which is what "just now" in it means. */
+    at: at('at').notNull(),
+    text: text('text').notNull(),
+    /** Null: still to be sorted. */
+    sortedAt: at('sorted_at'),
+  },
+  t => [index('jot_day').on(t.workDate)],
+);
+
 /** What a live day's activities are probably for, by label, because the activity itself keeps being replaced. */
 export const sorting = sqliteTable(
   'sorting',

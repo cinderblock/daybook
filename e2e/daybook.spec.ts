@@ -651,3 +651,80 @@ test('saying what just finished, the latest first', async ({ page, request }) =>
   await expect(page.getByText('Not work: Sorted screws')).toBeVisible();
   await expect(page.getByText('Not work: Built a shelf')).toBeVisible();
 });
+
+test('writing what just finished, to sort later', async ({ page, request }) => {
+  const url = keylessEnv.PUBLIC_BASE_URL;
+  const today = workDateOf(Date.now(), appEnv.TIMEZONE);
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['review'], keylessEnv)}` };
+  await signIn(page, keylessEnv);
+  await page.goto(`${url}/now`);
+  await page.getByText('Just finished', { exact: true }).click();
+  const words = page.getByLabel('What did you do?');
+  await words.fill('Not this');
+  await page.getByRole('button', { name: 'Save to sort later' }).click();
+  await expect(words).toHaveValue('');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+  for (const text of ['Printer, then cleaning', 'Emails']) {
+    await words.fill(text);
+    await page.getByRole('button', { name: 'Save to sort later' }).click();
+    await expect(words).toHaveValue('');
+  }
+  await page.screenshot({ path: 'test-results/write-it.png', fullPage: true });
+
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByText(/2 notes to sort/)).toBeVisible();
+  await expect(page.getByText('Not this')).toBeHidden();
+  await page.getByRole('button', { name: /To sort: Printer/ }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/to-sort.png' });
+  await page.getByRole('button', { name: 'Mark as sorted' }).click();
+  await expect(page.getByText(/1 note to sort/)).toBeVisible();
+
+  // The other one is sorted by whoever sends the day.
+  const address = `${url}/api/ingest/${today}`;
+  expect((await request.get(address)).status()).toBe(401);
+  const { unsorted } = await (await request.get(address, { headers })).json();
+  expect(unsorted).toMatchObject([{ text: 'Emails' }]);
+  const data = { spans: [], lines: [], sorted: [unsorted[0].id] };
+  expect((await request.put(address, { data, headers })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText(/to sort/)).toHaveCount(0);
+});
+
+test('writing what just finished, with suggestions', async ({ page, request }) => {
+  const now = Date.now();
+  const today = workDateOf(now, appEnv.TIMEZONE);
+  test.skip(now - atClock(today, '06:00', appEnv.TIMEZONE)! < 2 * 3_600_000, 'The day has only just begun');
+  await signIn(page);
+  await page.goto('/now');
+  const running = page.getByRole('button', { name: 'Done now' });
+  if (await running.isVisible()) await running.click();
+  await page.getByText('Just finished', { exact: true }).click();
+  const words = page.getByLabel('What did you do?');
+  await words.fill('fixed the printer, cleaning before that');
+
+  // An error loses nothing: it's saved first.
+  await request.post(`${claudeUrl}/next`, { data: { status: 400 } });
+  await page.getByRole('button', { name: 'Save and suggest blocks' }).click();
+  await expect(page.getByRole('alert')).toContainText('Claude refused the request');
+  await expect(page.getByText(/^Saved\. It stays/)).toBeVisible();
+
+  const reply = {
+    blocks: [
+      { start: '06:10', end: '07:00', job: null, note: 'Cleaning' },
+      { start: '07:00', end: '07:30', job: 1, note: 'Fixed the printer' },
+    ],
+    question: null,
+  };
+  await request.post(`${claudeUrl}/next`, { data: { reply } });
+  await page.getByRole('button', { name: 'Save and suggest again' }).click();
+  await page.getByRole('button', { name: 'Add 6:10–7:00 AM' }).click();
+  await page.screenshot({ path: 'test-results/write-it-suggested.png', fullPage: true });
+  await expect(page.getByText(/^Saved\. It stays/)).toBeVisible();
+  await page.getByRole('button', { name: 'Add 7:00–7:30 AM' }).click();
+  await expect(page.getByText('Saved and sorted.')).toBeVisible();
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByText('Not work: Cleaning')).toBeVisible();
+  await expect(page.getByText(/to sort/)).toHaveCount(0);
+});

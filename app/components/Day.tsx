@@ -1,5 +1,5 @@
 import { Alert, Anchor, Button, Text, Title } from '@mantine/core';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { useFetcher } from 'react-router';
 
@@ -11,6 +11,7 @@ import type { Result, Shared } from '../routes/day.tsx';
 import type { clientLoader } from '../routes/day.view.ts';
 import { AnswerSheet, type Target } from './AnswerSheet.tsx';
 import { Food } from './Food.tsx';
+import { JotSheet, type JotTarget } from './Jots.tsx';
 import { LineList } from './LineList.tsx';
 import { Night } from './Night.tsx';
 import { Sorting } from './Sorting.tsx';
@@ -118,10 +119,13 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
     const mark = day.timeline?.marks.find(m => m.kind === 'event' && m.open && m.start === event);
     return mark ? targetOf(mark, day.answers) : null;
   });
+  const [jot, setJot] = useState<JotTarget | null>(null);
+  const closeJot = useCallback(() => setJot(null), []);
   const [open, setOpen] = useState(false);
   const details = useId();
   const send = useFetcher<Result>();
   const gaps = day.timeline?.marks.filter(m => m.kind === 'gap').length ?? 0;
+  const notes = day.timeline?.marks.filter(m => m.kind === 'jot').length ?? 0;
   const total = lines.reduce((sum, l) => sum + l.hours, 0);
   const unsent = lines.filter(l => !l.sent).reduce((sum, l) => sum + l.hours, 0);
   const problems = lines.filter(l => l.problem).length;
@@ -144,6 +148,7 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
           </Title>
           <Text size="sm" fw={600}>
             {total} h{gaps > 0 && `, ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill`}
+            {notes > 0 && `, ${notes} ${notes === 1 ? 'note' : 'notes'} to sort`}
           </Text>
         </div>
         {unsent > 0 && (
@@ -203,7 +208,10 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
               timeline={day.timeline}
               asleep={asleep}
               timezone={timezone}
-              onPick={mark => setTarget(targetOf(mark, day.answers))}
+              onPick={mark => {
+                if (mark.kind === 'jot') setJot({ id: mark.jot!, at: mark.start, text: mark.text });
+                else setTarget(targetOf(mark, day.answers));
+              }}
             />
           ) : (
             <Text className="empty">Nothing was recorded this day.</Text>
@@ -218,6 +226,7 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
         timezone={timezone}
         onClose={() => setTarget(null)}
       />
+      <JotSheet jot={jot} workDate={workDate} timezone={timezone} hasAssistant={hasAssistant} onClose={closeJot} />
     </>
   );
 }

@@ -27,7 +27,7 @@ import { Refused } from '../../src/refused.ts';
 import { MINUTE, formatRange, formatTime, workDateOf } from '../../src/time.ts';
 import { Calendars } from '../components/Calendars.tsx';
 import { JobName } from '../components/JobPicker.tsx';
-import { FillBox } from '../components/FillBox.tsx';
+import { JotBox } from '../components/Jots.tsx';
 import { Notifications } from '../components/Notifications.tsx';
 import { NoteField } from '../components/fields.tsx';
 import type { loader as jobsLoader } from './day.jobs.ts';
@@ -215,19 +215,23 @@ export default function Now({ loaderData }: Route.ComponentProps) {
             </Group>
           </Alert>
         )}
-        {recent && (
-          <Chips
-            label="When"
-            value={finished ? 'finished' : 'now'}
-            options={[
-              { value: 'finished', label: 'Just finished' },
-              { value: 'now', label: since ? `Since ${formatTime(since, timezone)}` : 'Starting now' },
-            ]}
-            onChange={v => setFinished(v === 'finished')}
-          />
+        <Chips
+          label="When"
+          value={finished ? 'finished' : 'now'}
+          options={[
+            { value: 'finished', label: 'Just finished' },
+            { value: 'now', label: since ? `Since ${formatTime(since, timezone)}` : 'Starting now' },
+          ]}
+          onChange={v => setFinished(v === 'finished')}
+        />
+        {finished && <JotBox workDate={today} timezone={timezone} hasAssistant={hasAssistant} />}
+        {finished && recent && (
+          <Title order={2} size="h4" mt="md">
+            Or add one job at a time
+          </Title>
         )}
         {/* Fresh after each answer, so nothing typed for one goes into the next. */}
-        {recent && finished ? (
+        {finished && recent && (
           <FinishedPanel
             key={`finished-${recent.end}-${done?.start}`}
             recent={recent}
@@ -237,7 +241,8 @@ export default function Now({ loaderData }: Route.ComponentProps) {
             busy={save.state !== 'idle'}
             onSave={values => save.submit({ intent: 'just-finished', ...values }, { method: 'post' })}
           />
-        ) : (
+        )}
+        {!finished && (
           <CheckInPanel
             key={`${since}-${done?.start}`}
             since={since}
@@ -245,13 +250,6 @@ export default function Now({ loaderData }: Route.ComponentProps) {
             today={today}
             busy={save.state !== 'idle'}
             onSave={values => save.submit({ intent: 'check-in', since: since ?? '', ...values }, { method: 'post' })}
-          />
-        )}
-        {hasAssistant && (
-          <FillBox
-            workDate={today}
-            timezone={timezone}
-            example="drawings since I got here, then 30 min fixing the printer"
           />
         )}
         <Notifications publicKey={publicKey} />
