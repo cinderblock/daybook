@@ -16,4 +16,4 @@
 - [x] Check-in, words box, tests, and README
 - [x] Copy review of the new words
 - [x] Push (`a816cde`)
-- [ ] Deploy: approved by the owner and pinned, waiting for the deployment's CI to resume
+- [x] Deploy
