@@ -6,6 +6,8 @@ import { type Db, schema } from './db/index.ts';
 
 const { device, setting } = schema;
 const KEYS = 'vapid';
+/** A new nudge replaces one that wasn't delivered yet. Apple refused `nudge`, whose length no Base64 text can have. */
+const TOPIC = 'checkins';
 
 export interface Message {
   title: string;
@@ -35,7 +37,7 @@ export const webPush =
       await webpush.sendNotification(
         { endpoint: to.endpoint, keys: { p256dh: to.p256dh, auth: to.auth } },
         JSON.stringify(message),
-        { vapidDetails: { subject, ...vapidKeys(db) }, TTL: 30 * 60, topic: 'nudge', urgency: 'high', timeout: 15_000 },
+        { vapidDetails: { subject, ...vapidKeys(db) }, TTL: 30 * 60, topic: TOPIC, urgency: 'high', timeout: 15_000 },
       );
       return 'sent';
     } catch (error) {
