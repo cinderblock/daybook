@@ -19,7 +19,7 @@
 
 - [x] App, tests, and README
 - [x] Copy review of the new words
-- [ ] Push
+- [x] Push (`f7f436e`)
 - [ ] Deploy
-- [ ] Teach the publisher's review to read and sort them
+- [x] Teach the publisher's review to read and sort them (try it once this is live)
 - [ ] Claude key on the live install (the owner makes the key)
