@@ -8,7 +8,7 @@ import { MINUTE, addDays, atClock, clock24, isClock } from './time.ts';
 import { MIN_GAP } from './timeline.ts';
 import { LABELS, type Label, showDay } from './views.ts';
 
-const { answer, capture, meal, sleep, span } = schema;
+const { answer, capture, meal, sleep, span, workout } = schema;
 
 /** One night per day: the one it began with. It stays in Daybook: hours are all that ever leaves. */
 
@@ -88,9 +88,14 @@ function awakeAround(db: Db, workDate: string, now: number, timezone: string): S
     .from(capture)
     .where(and(gte(capture.workDate, before), lte(capture.workDate, workDate)))
     .all();
+  const workouts = db
+    .select()
+    .from(workout)
+    .where(and(gte(workout.workDate, before), lte(workout.workDate, workDate)))
+    .all();
   const known = [
     ...spans.filter(s => s.kind !== 'place' || s.workplace).map(timed),
-    ...answers.map(timed),
+    ...[...answers, ...workouts].map(timed),
     ...[...meals, ...captures].map(m => ({ start: m.at.getTime(), end: m.at.getTime() })),
   ].filter(s => s.start <= now);
   // Someone is looking at this morning, so they're up.

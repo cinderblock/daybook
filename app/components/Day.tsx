@@ -17,6 +17,7 @@ import { LineList } from './LineList.tsx';
 import { Night } from './Night.tsx';
 import { Sorting } from './Sorting.tsx';
 import { Timeline, TimelineKey } from './Timeline.tsx';
+import { Workouts } from './Workouts.tsx';
 
 /** How far away the end of the feed is when the next day starts loading. */
 const AHEAD = '1500px 0px';
@@ -113,9 +114,9 @@ function targetOf(mark: Mark, answers: DayView['answers']): Target {
 }
 
 function DayBody({ data, event, shared, heading }: { data: DayData; event: number; shared: Shared; heading: string }) {
-  const { day, shown, hidesTodo, night, asleep, pictures, meals, clock, timesheetUrl, sorting } = data;
+  const { day, shown, hidesTodo, night, asleep, pictures, meals, workouts, clock, timesheetUrl, sorting } = data;
   const { workDate, lines } = day;
-  const { timezone, hasAssistant, usual, autoSort } = shared;
+  const { timezone, hasAssistant, usual, usualWorkouts, autoSort } = shared;
   const [target, setTarget] = useState<Target | null>(() => {
     const mark = day.timeline?.marks.find(m => m.kind === 'event' && m.open && m.start === event);
     return mark ? targetOf(mark, day.answers) : null;
@@ -134,21 +135,27 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
   const unsorted = sorting?.filter(s => s.kind === null).length ?? 0;
   const hours = shown.includes('work');
   const food = shown.includes('food');
+  const exercise = shown.includes('workouts');
+  const sessions = workouts.length > 0 && `${workouts.length} ${workouts.length === 1 ? 'workout' : 'workouts'}`;
   const facts = [
     hours && `${total} h`,
     gaps > 0 && `${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill`,
     notes > 0 && `${notes} ${notes === 1 ? 'note' : 'notes'} to sort`,
+    !hours && sessions,
     !hours && calories > 0 && `${calories.toLocaleString('en-US')} kcal`,
   ].filter(Boolean);
-  const lists = [hours && 'hours', food && 'food'].filter(Boolean).join(' and ');
+  const lists = new Intl.ListFormat('en-US').format(
+    [hours && 'hours', food && 'food', exercise && 'workouts'].filter(l => l !== false),
+  );
   // With only lists to see, there's no timeline to fold them away for.
-  const onlyLists = shown.every(l => l === 'food');
+  const onlyLists = shown.every(l => l === 'food' || l === 'workouts');
   const folds = lists !== '' && !onlyLists;
   // What's folded away on a phone, in a line.
   const summary = [
     lines.length > 0 && `${lines.length} ${lines.length === 1 ? 'job' : 'jobs'}`,
     problems > 0 && `${problems} not sent`,
     calories > 0 && `${calories.toLocaleString('en-US')} kcal`,
+    sessions,
     unsorted > 0 && `${unsorted} to sort`,
   ].filter(Boolean);
 
@@ -220,8 +227,9 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
                 hasAssistant={hasAssistant}
               />
             )}
+            {exercise && <Workouts workDate={workDate} workouts={workouts} usual={usualWorkouts} timezone={timezone} />}
             {sorting && sorting.length > 0 && <Sorting workDate={workDate} items={sorting} auto={autoSort} />}
-            {day.timeline && <TimelineKey live={day.live} shown={shown} />}
+            {day.timeline && !onlyLists && <TimelineKey live={day.live} shown={shown} />}
           </div>
         </div>
         {!onlyLists && (

@@ -12,6 +12,19 @@ trimmed, and a striped band shows how much was skipped. The heading of the day i
 gaps, and Send button. The URL updates as you scroll, so reloading opens the same day. The arrows at the bottom jump to
 the next earlier or later day with a gap.
 
+## Showing less
+
+Each thing on a day has a label: Work, Food, Workouts, Sleep, Places, or Personal. The buttons at the bottom switch
+between views, and “Filter” shows or hides one label at a time.
+
+- **Everything**
+- **Work**: all but food, workouts, and sleep.
+- **Trainer**: only food and workouts.
+
+What's hidden isn't sent to the browser. Calendar events, captures, and notes to sort could be about work or not, so they
+show only when Work and Personal both do. When a gap, a note, or hours to send are hidden, the day says so. Each browser
+remembers its own view, and opening a nudge goes back to Everything if the view could hide what it's about.
+
 ## How a day gets here
 
 A computer sends each day's evidence, already judged, with its own token:
@@ -67,7 +80,7 @@ count toward the 7-day average. Sleep isn't sent to LibreHours or Claude.
 
 ## Food
 
-Each day keeps what you ate, with calories, under “Hours and food”. What you eat most is one tap. A publisher can send
+Each day keeps what you ate, with calories, under “Hours, food, and workouts”. What you eat most is one tap. A publisher can send
 `meals` from receipts with the day, each with a unique `key`. Sending the same `key` again updates that meal, unless you
 changed or removed it in Daybook: then it stays as you left it, and the answer lists its key in `keptMeals`. Leaving a
 meal out doesn't remove it. Food never goes to LibreHours.
@@ -76,6 +89,12 @@ A publisher can also send meals alone, with the same rules. The rest of the day 
 Daybook yet is added, with a warning that it only has meals. `calories` and `items` are optional:
 
     PUT /api/ingest/2026-01-13/meals    {"meals": [{"key", "at", "name", "calories", "items": [{"name", "calories"}]}]}
+
+## Workouts
+
+Add what you did and when under “Hours, food, and workouts”. What you do most is offered with its last times, to check and
+save. A workout shows on the timeline, and time at a workplace that it covers isn't a gap. Workouts aren't sent to
+LibreHours or Claude.
 
 ## Calendars (optional)
 
@@ -161,6 +180,8 @@ headless Chromium, with stand-ins for LibreHours, Claude, Google, and idea-du-jo
 - `src/jots.ts`: notes still to be sorted into jobs.
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
+- `src/workouts.ts`: workouts.
+- `src/views.ts`: the labels, the saved views, and what each leaves out. Pure. `app/view.server.ts` remembers the choice.
 - `src/sleep.ts`: the night before each day: guessing it, saving it, and what's skipped around it.
 - `src/stills.ts`: camera stills, and forgetting them.
 - `src/sorting.ts`: which job live activity is probably for.

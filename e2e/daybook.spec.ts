@@ -29,8 +29,8 @@ const cli = (script: string, args: string[] = [], env = appEnv) =>
 
 /** One day of the feed. */
 const dayIn = (page: Page, date: string) => page.getByRole('region', { name: date });
-/** On a phone, a day's hours and food are folded away. */
-const unfold = (day: Locator) => day.getByRole('button', { name: /^Hours and food/ }).click();
+/** On a phone, a day's lists are folded away. */
+const unfold = (day: Locator) => day.getByRole('button', { name: /^Hours, food, and workouts/ }).click();
 
 async function signIn(page: Page, env = appEnv) {
   await withPasskeys(page);
@@ -746,11 +746,17 @@ test('writing what just finished, with suggestions', async ({ page, request }) =
 test('showing only some of a day', async ({ page, request, context }) => {
   const problems: string[] = [];
   page.on('pageerror', e => problems.push(e.message));
-  const [before, day] = ['2026-02-10', '2026-02-11'];
+  // Lately, so a workout on one is offered on the other.
+  const [before, day] = [10, 9].map(ago => workDateOf(Date.now() - ago * 24 * 3_600_000, appEnv.TIMEZONE)) as [
+    string,
+    string,
+  ];
   const headers = { Authorization: `Bearer ${cli('ingest-token', ['views'])}` };
   for (const date of [before, day]) {
-    const moved = JSON.parse(JSON.stringify(evidence).replaceAll(DAY, date));
-    const meals = [{ key: `views-${date}`, at: `${date}T12:10:00-08:00`, name: 'Example Grill', calories: 640 }];
+    const on = (hhmm: string) => new Date(atClock(date, hhmm, appEnv.TIMEZONE)!).toISOString();
+    const clock = (time: string) => on(time.slice(11, 16));
+    const moved = { ...evidence, spans: evidence.spans.map(s => ({ ...s, start: clock(s.start), end: clock(s.end) })) };
+    const meals = [{ key: `views-${date}`, at: on('12:10'), name: 'Example Grill', calories: 640 }];
     const sent = await request.put(`/api/ingest/${date}`, { data: { ...moved, meals }, headers });
     expect(sent.status()).toBe(200);
   }
@@ -762,19 +768,52 @@ test('showing only some of a day', async ({ page, request, context }) => {
   await expect(view.getByRole('radio', { name: 'Everything' })).toBeChecked();
   await expect(dayIn(page, before).getByText('Loading…')).toHaveCount(0);
 
+  // A workout, by hand, and again the next time.
+  await unfold(shown);
+  const sheet = page.getByRole('dialog');
+  const add = async (hour: string, until: string) => {
+    await sheet.getByRole('spinbutton', { name: /hour.*Started/ }).fill(hour);
+    await sheet.getByRole('spinbutton', { name: /minute.*Started/ }).fill('00');
+    await sheet.getByRole('spinbutton', { name: /AM.*Started/ }).press('a');
+    await sheet.getByRole('spinbutton', { name: /hour.*Ended/ }).fill(until);
+    await sheet.getByRole('spinbutton', { name: /minute.*Ended/ }).fill('45');
+    await sheet.getByRole('spinbutton', { name: /AM.*Ended/ }).press('a');
+  };
+  await shown.getByRole('button', { name: 'Add workout' }).click();
+  await sheet.getByLabel('What did you do?').fill('Rowing, 5 x 500 m');
+  await add('9', '8');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('The end must be after the start.');
+  await add('9', '9');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/workout-sheet.png' });
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(shown.getByText('9:00–9:45 AM Workout: Rowing, 5 x 500 m')).toBeVisible();
+  // It accounts for most of the first gap.
+  await expect(shown.getByRole('button', { name: /9:45–10:00 AM Gap, 15 min/ })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/workout-day.png', fullPage: true });
+  await unfold(dayIn(page, before));
+  await dayIn(page, before).getByRole('button', { name: '+ Rowing, 5 x 500 m' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(dayIn(page, before).getByText(/Workout: Rowing/)).toBeVisible();
+
   // Work keeps the hours, the gaps, and Send, and leaves out food and sleep.
   await view.getByText('Work', { exact: true }).click();
-  await expect(shown.getByRole('button', { name: /^Hours/ })).not.toContainText('food');
+  await expect(shown.getByRole('button', { name: /^Hours/ })).not.toContainText(/food|workouts/);
   await expect(shown.getByText('1.5 h, 2 gaps to fill')).toBeVisible();
   await expect(shown.getByRole('button', { name: /^Send/ })).toBeVisible();
+  await expect(shown).not.toContainText(/Rowing|Grill/);
   await expect(shown.getByText('To-dos hidden')).toHaveCount(0);
   await expect(page.getByText(/Add sleep|Asleep\?/)).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/view-work.png' });
 
-  // A trainer sees food, on every day, and that's all the browser is given.
+  // A trainer sees food and workouts, on every day, and that's all the browser is given.
   await view.getByText('Trainer', { exact: true }).click();
   await expect(shown.getByText('Example Grill').first()).toBeVisible();
+  await expect(shown.getByText('1 workout, 640 kcal')).toBeVisible();
   await expect(shown.getByText('To-dos hidden')).toBeVisible();
   for (const date of [before, day]) {
     await expect(dayIn(page, date)).not.toContainText(/Widget|Office|Home|guitar|gap|Send|1\.5 h/);

@@ -4,7 +4,7 @@ import type { Mark, Timeline } from './timeline.ts';
 
 /** What to look at: each thing on a day has a label, and a view says which labels show. Pure. */
 
-export const LABELS = ['work', 'food', 'sleep', 'places', 'personal'] as const;
+export const LABELS = ['work', 'food', 'workouts', 'sleep', 'places', 'personal'] as const;
 export type Label = (typeof LABELS)[number];
 
 /** `except` also shows labels added later; `only` leaves them out. */
@@ -16,8 +16,8 @@ export interface View {
 export const EVERYTHING: View = { mode: 'except', labels: [] };
 export const SAVED: { name: string; view: View }[] = [
   { name: 'Everything', view: EVERYTHING },
-  { name: 'Work', view: { mode: 'except', labels: ['food', 'sleep'] } },
-  { name: 'Trainer', view: { mode: 'only', labels: ['food'] } },
+  { name: 'Work', view: { mode: 'except', labels: ['food', 'workouts', 'sleep'] } },
+  { name: 'Trainer', view: { mode: 'only', labels: ['food', 'workouts'] } },
 ];
 
 const isLabel = (value: string): value is Label => (LABELS as readonly string[]).includes(value);
@@ -69,6 +69,7 @@ export function hidesTodo(full: DayView, shown: DayView): boolean {
 }
 
 const PADDING = 6 * MINUTE;
+const LABEL_OF = { work: 'work', gap: 'work', personal: 'personal', workout: 'workouts' } as const;
 
 function showTimeline(full: Timeline, answers: DayView['answers'], shown: readonly Label[]): Timeline | null {
   const work = shown.includes('work');
@@ -82,6 +83,8 @@ function showTimeline(full: Timeline, answers: DayView['answers'], shown: readon
         return shown.includes('personal');
       case 'answer':
         return answers.some(a => a.start === m.start);
+      case 'workout':
+        return shown.includes('workouts');
       case 'place':
         return shown.includes('places');
       case 'event':
@@ -95,9 +98,7 @@ function showTimeline(full: Timeline, answers: DayView['answers'], shown: readon
     ...(m.events && { events: either ? m.events : [] }),
     ...(m.also && { also: work ? m.also : [] }),
   }));
-  const segments = full.segments.filter(
-    s => s.state !== 'none' && shown.includes(s.state === 'personal' ? 'personal' : 'work'),
-  );
+  const segments = full.segments.filter(s => s.state !== 'none' && shown.includes(LABEL_OF[s.state]));
   const places = shown.includes('places') ? full.places : [];
   const left = [...segments, ...places, ...marks.map(m => ({ start: m.start, end: m.end ?? m.start }))];
   if (left.length === 0) return null;

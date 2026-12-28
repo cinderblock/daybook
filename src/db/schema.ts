@@ -192,6 +192,18 @@ export const meal = sqliteTable(
   t => [index('meal_day').on(t.workDate)],
 );
 
+export const workout = sqliteTable(
+  'workout',
+  {
+    id: text('id').primaryKey(),
+    workDate: text('work_date').notNull(),
+    startAt: at('start_at').notNull(),
+    endAt: at('end_at').notNull(),
+    what: text('what').notNull(),
+  },
+  t => [index('workout_day').on(t.workDate)],
+);
+
 /** The night a day began with, so it can start on the evening before. */
 export const sleep = sqliteTable('sleep', {
   workDate: text('work_date').primaryKey(),

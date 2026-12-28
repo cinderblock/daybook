@@ -9,6 +9,7 @@ import { stills } from '../src/stills.server.ts';
 import { clock24, isWorkDate, workDateOf } from '../src/time.ts';
 import { timesheet } from '../src/timesheet.server.ts';
 import { type Label, hidesTodo, showDay, showsEither } from '../src/views.ts';
+import { readWorkouts } from '../src/workouts.ts';
 
 /** What one day in the feed shows under these labels. The rest is never sent to the browser. */
 export async function loadDay(date: string, shown: readonly Label[]) {
@@ -27,6 +28,7 @@ export async function loadDay(date: string, shown: readonly Label[]) {
     /** Sleep inside the timeline, such as when something was recorded before 6 AM. */
     asleep: timeline && shown.includes('sleep') ? sleepBetween(db, timeline) : [],
     meals: shown.includes('food') ? readMeals(db, day.workDate, config.timezone) : [],
+    workouts: shown.includes('workouts') ? readWorkouts(db, day.workDate, config.timezone) : [],
     /** Null on any day but today. */
     clock: workDateOf(now, config.timezone) === day.workDate ? clock24(now, config.timezone) : null,
     timesheetUrl: timesheet.dayUrl(day.workDate),

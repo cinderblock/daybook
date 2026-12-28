@@ -34,7 +34,14 @@ export interface JotIn {
   text: string;
 }
 
-export type State = 'work' | 'personal' | 'gap' | 'none';
+export interface WorkoutIn {
+  id: string;
+  start: number;
+  end: number;
+  what: string;
+}
+
+export type State = 'work' | 'personal' | 'workout' | 'gap' | 'none';
 export interface Segment {
   start: number;
   end: number;
@@ -51,7 +58,7 @@ export interface Mark {
   start: number;
   /** Null for a moment, such as arriving somewhere. */
   end: number | null;
-  kind: 'work' | 'personal' | 'gap' | 'answer' | 'place' | 'event' | 'capture' | 'jot';
+  kind: 'work' | 'personal' | 'workout' | 'gap' | 'answer' | 'place' | 'event' | 'capture' | 'jot';
   text: string;
   /** On a capture: what it was filed as, and where it opens. */
   capture?: { kind: string; url: string };
@@ -95,6 +102,7 @@ export function buildTimeline(
   now = Infinity,
   captures: CaptureIn[] = [],
   jots: JotIn[] = [],
+  workouts: WorkoutIn[] = [],
 ): Timeline | null {
   // What's still to come hasn't happened.
   const events = calendar.filter(e => e.start <= now);
@@ -106,6 +114,7 @@ export function buildTimeline(
     ...activity,
     ...where.filter(s => s.kind === 'travel' || s.workplace),
     ...answers,
+    ...workouts,
     ...events,
     ...moments,
   ];
@@ -119,6 +128,7 @@ export function buildTimeline(
     if (answer) return answer.job ? 'work' : 'personal';
     const active = activity.filter(at);
     if (active.some(s => s.job)) return 'work';
+    if (workouts.some(at)) return 'workout';
     if (active.length > 0) return 'personal';
     return where.some(s => s.workplace && at(s)) ? 'gap' : 'none';
   };
@@ -164,6 +174,8 @@ export function buildTimeline(
   }
 
   for (const { id, at, text } of jots) marks.push({ start: at, end: null, kind: 'jot', text, jot: id });
+
+  for (const { start, end, what } of workouts) marks.push({ start, end, kind: 'workout', text: what });
 
   const outsideAnswers = segments.filter(s => !answers.some(a => overlap(a, s) > 0));
   for (const b of bridge(outsideAnswers.filter(s => s.state === 'work'))) {

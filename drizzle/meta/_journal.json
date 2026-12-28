@@ -64,6 +64,13 @@
       "when": 1798493505869,
       "tag": "0008_premium_chimera",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798494677275,
+      "tag": "0009_small_catseye",
+      "breakpoints": true
     }
   ]
 }

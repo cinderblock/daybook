@@ -69,6 +69,7 @@ export function TimelineKey({ live, shown }: { live: boolean; shown: readonly La
     ['work', 'Work', 'work'],
     ['gap', 'Gap', 'work'],
     ['personal', live ? 'Not work, or not sorted' : 'Not work', 'personal'],
+    ['workout', 'Workout', 'workouts'],
     ['travel', 'Traveling', 'places'],
     ['asleep', 'Asleep', 'sleep'],
     ['skipped', 'Skipped'],
@@ -123,10 +124,17 @@ function MarkLabel({ mark, timezone, onPick }: { mark: Mark; timezone: string; o
       </Button>
     );
   }
+  if (mark.kind === 'workout') {
+    return (
+      <span className="clamped">
+        {time} <b>Workout:</b> {mark.text}
+      </span>
+    );
+  }
   if (mark.kind === 'capture') {
     const { kind, url } = mark.capture!;
     return (
-      <a className="capture" href={url} target="_blank" rel="noreferrer">
+      <a className="capture clamped" href={url} target="_blank" rel="noreferrer">
         {time} <span className="kind">{kind}:</span> {mark.text}
       </a>
     );

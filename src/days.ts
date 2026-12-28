@@ -9,10 +9,10 @@ import { MealIn, receiveMeals } from './meals.ts';
 import { withJobs } from './sorting.ts';
 import { workDateOf } from './time.ts';
 import { Refused } from './refused.ts';
-import { type Timeline, buildTimeline } from './timeline.ts';
+import { type Timeline, type WorkoutIn, buildTimeline } from './timeline.ts';
 import type { Timesheet } from './timesheet/types.ts';
 
-const { answer, day, line, span } = schema;
+const { answer, day, line, span, workout } = schema;
 
 const hours = z.number().min(0).max(24).multipleOf(0.25);
 const instant = z.iso.datetime({ offset: true }).transform(s => new Date(s));
@@ -191,11 +191,20 @@ export function readDay(db: Db, workDate: string, now = Date.now()): DayView | n
       now,
       capturesOn(db, workDate),
       jotsOn(db, workDate),
+      workoutsOn(db, workDate),
     ),
     answers,
     lines,
   };
 }
+
+const workoutsOn = (db: Db, workDate: string): WorkoutIn[] =>
+  db
+    .select()
+    .from(workout)
+    .where(eq(workout.workDate, workDate))
+    .all()
+    .map(({ id, startAt, endAt, what }) => ({ id, start: startAt.getTime(), end: endAt.getTime(), what }));
 
 /** The closest day on one side of this one that still has a gap to fill. */
 export function nearestGap(db: Db, workDate: string, toward: 'earlier' | 'later', now = Date.now()): string | null {

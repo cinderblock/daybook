@@ -10,6 +10,7 @@ export default [
   route('day/:date/fill', 'routes/day.fill.ts'),
   route('day/:date/jot', 'routes/day.jot.ts'),
   route('day/:date/food', 'routes/day.food.ts'),
+  route('day/:date/workout', 'routes/day.workout.ts'),
   route('day/:date/sleep', 'routes/day.sleep.ts'),
   route('day/:date/sort', 'routes/day.sort.ts'),
   route('day/:date/still/:at', 'routes/day.still.ts'),

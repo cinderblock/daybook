@@ -16,6 +16,7 @@ import { isWorkDate } from '../../src/time.ts';
 import { timesheet } from '../../src/timesheet.server.ts';
 import { TimesheetError } from '../../src/timesheet/types.ts';
 import { EVERYTHING, formatView, labelsOf, showsEither } from '../../src/views.ts';
+import { usualWorkouts } from '../../src/workouts.ts';
 import { Feed } from '../components/Feed.tsx';
 import { loadDay } from '../day.server.ts';
 import { keepView, readView } from '../view.server.ts';
@@ -38,6 +39,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     shared: {
       view: formatView(view),
       usual: shown.includes('food') ? usualMeals(db, Date.now()) : [],
+      usualWorkouts: shown.includes('workouts') ? usualWorkouts(db, Date.now(), config.timezone) : [],
       timezone: config.timezone,
       hasAssistant: assistant !== null,
       autoSort: sortsByItself(db),

@@ -4,12 +4,14 @@
     --work: #2a78d6;
     --gap: #e8710a;
     --personal: #a3a29b;
+    --workout: #c22f6d;
     --asleep: #dfe3f7;
   }
   @mixin dark-root {
     --work: #3987e5;
     --gap: #f08c2e;
     --personal: #7d7c76;
+    --workout: #dd5c91;
     --asleep: #2b3463;
   }
   --page: var(--mantine-color-body);
@@ -267,6 +269,9 @@
 .personal {
   background: var(--personal);
 }
+.workout {
+  background: var(--workout);
+}
 .gap {
   background: repeating-linear-gradient(
     135deg,
@@ -339,20 +344,22 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--gap) 20%, var(--page));
 }
-.capture {
+.clamped {
   display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.capture {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--muted);
   text-underline-offset: 3px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 .capture .kind {
   text-transform: capitalize;
 }
-.capture time {
+.clamped time {
   display: inline-block;
 }
 .mark-gap time {
@@ -521,8 +528,11 @@
   margin-bottom: 16px;
 }
 
-/* Food */
-.food {
+/* Food and workouts */
+.workouts .what {
+  white-space: pre-line;
+}
+:is(.food, .workouts) {
   max-width: 560px;
 }
 .field .clock {

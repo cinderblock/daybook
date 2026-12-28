@@ -17,6 +17,7 @@ import {
 const NAMES: Record<Label, string> = {
   work: 'Work',
   food: 'Food',
+  workouts: 'Workouts',
   sleep: 'Sleep',
   places: 'Places',
   personal: 'Personal',
