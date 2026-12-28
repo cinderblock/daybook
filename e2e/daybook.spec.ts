@@ -855,3 +855,109 @@ test('showing only some of a day', async ({ page, request, context }) => {
   expect(refused.headers()['set-cookie'] ?? '').not.toContain('view=');
   expect(problems).toEqual([]);
 });
+
+test('a share link shows food and workouts, and opens nothing else', async ({ page, request, browser }) => {
+  const day = workDateOf(Date.now() - 8 * 24 * 3_600_000, appEnv.TIMEZONE);
+  const on = (hhmm: string) => new Date(atClock(day, hhmm, appEnv.TIMEZONE)!).toISOString();
+  const spans = [
+    { kind: 'place', start: on('09:00'), end: on('13:00'), label: 'Office', workplace: true },
+    { kind: 'activity', start: on('10:00'), end: on('11:00'), label: 'assembly', job: WIDGET },
+  ];
+  const items = [
+    { name: 'Rice bowl', calories: 550 },
+    { name: 'Iced tea', calories: 90 },
+  ];
+  const meals = [{ key: `share-${day}`, at: on('12:10'), name: 'Sample Kitchen', calories: 640, items }];
+  const lines = [{ job: WIDGET, hours: 1, note: 'Assembly' }];
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['share'])}` };
+  const sent = await request.put(`/api/ingest/${day}`, { data: { spans, lines, meals }, headers });
+  expect(sent.status()).toBe(200);
+  await signIn(page);
+  const workout = { intent: 'save', id: '', what: 'Rowing, 5 x 500 m', start: '07:00', end: '07:45' };
+  const origin = { Origin: appEnv.PUBLIC_BASE_URL };
+  expect((await page.request.post(`/day/${day}/workout`, { form: workout, headers: origin })).ok()).toBe(true);
+
+  // One without restaurant names, and one with.
+  await page.goto('/now');
+  const links = page.getByRole('region', { name: 'Share links' });
+  const make = async (name: string, restaurants: boolean) => {
+    await links.getByRole('button', { name: 'New share link' }).click();
+    await links.getByLabel('Who is it for?').fill(name);
+    if (restaurants) await links.getByText('Show restaurant names').click();
+    await page.screenshot({ path: 'test-results/share-new.png', fullPage: true });
+    await links.getByRole('button', { name: 'Make link' }).click();
+    await expect(links.getByRole('button', { name: `Turn off ${name}` })).toBeVisible();
+    return (await links.getByText(/\/shared#bfv_/).textContent())!;
+  };
+  const plain = await make('Coach', false);
+  await expect(links.getByText(/^Not opened yet\. Works until \w+ \d+\.$/)).toBeVisible();
+  await links.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/share-made.png', fullPage: true });
+  const named = await make('Partner', true);
+  expect(named).not.toBe(plain);
+  await page.reload();
+  await expect(links.getByText(/\/shared#/)).toHaveCount(0);
+
+  // Someone else opens it, without signing in.
+  const guest = await browser.newContext({ baseURL: appEnv.PUBLIC_BASE_URL, viewport: { width: 390, height: 844 } });
+  const theirs = await guest.newPage();
+  const problems: string[] = [];
+  const asked: string[] = [];
+  theirs.on('pageerror', e => problems.push(e.message));
+  theirs.on('request', r => asked.push(r.url()));
+  const code = plain.split('#')[1]!;
+  await theirs.goto(plain);
+  const shown = theirs.getByRole('region', { name: day });
+  await expect(shown.getByText('Rice bowl, Iced tea')).toBeVisible();
+  await expect(shown.getByText('640 kcal eaten')).toBeVisible();
+  await expect(shown.getByText('7:00–7:45 AM')).toBeVisible();
+  await expect(shown.getByText('Rowing, 5 x 500 m')).toBeVisible();
+  await expect(theirs).toHaveURL(/\/shared$/);
+  expect(asked.filter(u => u.split('#')[0]!.includes(code))).toEqual([]);
+  await theirs.screenshot({ path: 'test-results/shared.png' });
+  const given = await (await guest.request.get('/shared')).text();
+  expect(given).toContain('Rice bowl');
+  expect(given).not.toMatch(/Sample Kitchen|Acme|Office|assembly|Coach/i);
+
+  // It opens nothing else, even when the code is sent where it doesn't belong.
+  const cookies = await guest.cookies();
+  expect(cookies.map(c => [c.name, c.path, c.httpOnly])).toEqual([['shared', '/shared', true]]);
+  const everywhere = { Cookie: `shared=${cookies[0]!.value}`, Authorization: `Bearer ${code}` };
+  for (const path of ['/', '/now', `/day/${day}`, `/day/${day}/view`, `/day/${day}/jobs`, `/day/${day}/still/1`]) {
+    const refused = await guest.request.get(path, { headers: everywhere, maxRedirects: 0 });
+    expect([path, refused.status(), refused.headers().location]).toEqual([path, 302, '/signin']);
+  }
+  expect((await guest.request.get(`/api/ingest/${day}`, { headers: everywhere })).status()).toBe(401);
+  const change = { form: { intent: 'share', name: 'x', restaurants: 'true' }, headers: { ...everywhere, ...origin } };
+  expect((await guest.request.post('/now', { ...change, maxRedirects: 0 })).headers().location).toBe('/signin');
+
+  // The other link does show the name, and replaces the first in the same browser.
+  await theirs.goto(named);
+  await expect(shown.getByText('Sample Kitchen')).toBeVisible();
+
+  // Turned off, it's over at once, also where it was already open.
+  await page.reload();
+  await expect(links.getByText(/^Last opened/)).toHaveCount(2);
+  await links.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/share-list.png', fullPage: true });
+  await links.getByRole('button', { name: 'Turn off Partner' }).click();
+  const sure = links.getByRole('group', { name: 'Turn off Partner?' });
+  await sure.getByRole('button', { name: 'Cancel' }).click();
+  await links.getByRole('button', { name: 'Turn off Partner' }).click();
+  await page.screenshot({ path: 'test-results/share-off.png', fullPage: true });
+  await sure.getByRole('button', { name: 'Turn off' }).click();
+  await expect(links.getByText('Partner')).toHaveCount(0);
+  await theirs.reload();
+  const over = 'This link no longer works. Ask for a new one.';
+  await expect(theirs.getByRole('alert')).toHaveText(over);
+  await expect(shown).toHaveCount(0);
+  await theirs.goto('about:blank');
+  await theirs.goto(named);
+  await expect(theirs.getByRole('alert')).toHaveText(over);
+  await guest.clearCookies();
+  await theirs.goto('/shared');
+  await expect(theirs.getByRole('alert')).toContainText('This link is incomplete.');
+  await theirs.screenshot({ path: 'test-results/shared-ended.png' });
+  expect(problems).toEqual([]);
+  await guest.close();
+});

@@ -87,5 +87,9 @@ export function formatDuration(ms: number): string {
     .join(' ');
 }
 
+/** "Mar 28". */
+export const formatMonthDay = (at: number, timezone: string): string =>
+  new Intl.DateTimeFormat('en-US', { timeZone: timezone, month: 'short', day: 'numeric' }).format(at);
+
 export const formatDate = (date: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(new Date(`${date}T00:00:00Z`));

@@ -532,11 +532,24 @@
   border-top: 1px solid var(--line);
 }
 
+.link {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+/* Set apart from the last link in the list, which it isn't about. */
+.new-share {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
 .account {
   margin-bottom: 16px;
 }
 
 /* Food and workouts */
+.shared-day {
+  margin-top: 32px;
+}
 .workouts .what {
   white-space: pre-line;
 }

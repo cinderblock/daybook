@@ -101,6 +101,19 @@ Add what you did and when under “Hours, food, and workouts”. Your usual work
 check and save. Workouts appear on the timeline, and the time they cover at a workplace isn't a gap. Workouts aren't sent to
 LibreHours or Claude.
 
+## Share links
+
+Under “Share links” on `/now`, make a link that shows someone, such as a trainer, a rolling 30 days of your food and
+workouts. They don't sign in, and can't change anything or open anything else. A link works for 90 days, or until you
+turn it off, and the list says when each was last opened. Anyone it's forwarded to can open it too.
+
+You choose whether a link shows restaurant names (off by default), which can say where you were. If not, a meal shows
+its items, or just “Meal” when a receipt has none. What you typed for a meal without items still shows, and so does
+everything you typed for a workout.
+
+The link's code comes after a `#`, so it stays out of server logs and message previews. Daybook keeps only its hash, so
+a link can be copied only when it's made.
+
 ## Calendars (optional)
 
 With a Google client set, `/now` connects Google accounts, and you choose which of their calendars to read. Events show
@@ -186,6 +199,7 @@ headless Chromium, with stand-ins for LibreHours, Claude, Google, and idea-du-jo
 - `src/fill.ts`: turning words into blocks of time.
 - `src/meals.ts`: food.
 - `src/workouts.ts`: workouts.
+- `src/shares.ts`: share links, and all that one shows. `app/routes/shared.tsx` is the page they open.
 - `src/views.ts`: the labels, the saved views, and what each leaves out. Pure. `app/view.server.ts` remembers the choice.
 - `src/sleep.ts`: the night before each day: guessing it, saving it, and what's skipped around it.
 - `src/stills.ts`: camera stills, and forgetting them.

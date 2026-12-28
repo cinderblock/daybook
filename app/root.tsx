@@ -8,7 +8,7 @@ import {
   mantineHtmlProps,
 } from '@mantine/core';
 import { useEffect } from 'react';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse } from 'react-router';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useLocation } from 'react-router';
 
 import '@mantine/core/styles.css';
 import './app.css';
@@ -19,7 +19,11 @@ const theme = createTheme({ defaultRadius: 'md', cursorType: 'pointer' });
 
 export const meta: Route.MetaFunction = () => [{ title: 'Daybook' }];
 
+/** Someone with a share link gets a plain page: the installed app would only ask them to sign in. */
+const useIsGuest = () => useLocation().pathname === '/shared';
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  const guest = useIsGuest();
   return (
     <html lang="en" {...mantineHtmlProps}>
       <head>
@@ -31,7 +35,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* iOS reads these, not the manifest's display mode. */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="Daybook" />
-        <link rel="manifest" href="/manifest.webmanifest" />
+        {!guest && <link rel="manifest" href="/manifest.webmanifest" />}
         <link rel="icon" type="image/png" href="/icons/icon-192.png" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <ColorSchemeScript defaultColorScheme="auto" />
@@ -51,9 +55,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  const guest = useIsGuest();
   useEffect(() => {
-    if (import.meta.env.PROD) void navigator.serviceWorker?.register('/sw.js');
-  }, []);
+    if (import.meta.env.PROD && !guest) void navigator.serviceWorker?.register('/sw.js');
+  }, [guest]);
   return <Outlet />;
 }
 

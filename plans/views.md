@@ -2,12 +2,13 @@
 
 **Goal:** see only what matters right now. Looking at work shouldn't show food details, and talking with a trainer should show only food and workouts.
 
-**Status:** labels, saved views, and adding workouts by hand are built. An automatic workout source and the share link wait for the owner.
+**Status:** labels, saved views, workouts by hand, and the share link are built. The first automatic workout source waits for a try on the owner's iPhone.
 
 ## Decided by the owner
 
 - Filter labels that can include or exclude.
 - The trainer view is on the owner's own phone first. Later, a share link that shows a trainer only certain things.
+- The share link's design, as below, on 2026-12-28. Whether it shows restaurant names is a choice on each link.
 - Workouts are recorded in Wodify, maybe LibreClub later, and in Apple Health when the owner remembers to start one.
 
 ## Views, as built
@@ -39,30 +40,28 @@
 - **LibreClub** is ours, so it could offer a `read` token as idea-du-jour does.
 - **A visit to the gym** could stand in for a workout, since a sender already knows where someone was. It gives the time and not what was done. The owner hasn't answered this.
 
-## Share link, proposed
+## Share link, as built
 
-Not started: it shows the owner's data to someone else, so the owner decides first.
-
-- **What it shows:** meals and workouts, for the last 30 days. Food and workouts are the only labels a link can ever have. Its page reads just those two tables, so a mistake in a filter can't show anything else.
-- **What it can't do:** change anything, or open any other page.
-- **The link:** `/shared#` and a long random code. What's after `#` isn't sent when a page is requested, so it stays out of server logs and message previews. The page trades it for a cookie that works only there. Only the code's hash is kept, like the other tokens.
-- **Ending it:** it stops by itself after 90 days, and at once when revoked. A list on `/now` shows each link's name, when it ends, and when it was last opened.
+- `README.md`, "Share links", describes it for the owner. `src/shares.ts` has the links and what they show.
+- **What it shows:** meals and workouts, for the last 30 days. It reads just those two tables, and not through the views' filter, so a mistake there can't show anything else. The page gets words, not moments, ids, or the time zone.
+- **The link:** `/shared#` and a long random code. What's after `#` isn't sent when a page is requested, so it stays out of server logs and message previews. The page trades it at `/shared/open` for a cookie that browsers send only to `/shared`, then loads again without the code in the address. The cookie holds the code, which is checked every time, so turning a link off ends it at once.
+- **Restaurant names** are off unless chosen. Then a meal's name is left out when it has items, or when any receipt had that name: a usual meal copied from a receipt has nothing else to say so. Words typed by hand can still name a place.
 - **The risk that's left:** anyone the link is forwarded to can open it until it ends.
-- Nothing in the deployment changes.
+- The page isn't the installed app: no manifest or service worker, which would only lead to the sign-in page.
 
 ## Steps
 
 - [x] Labels and saved views, with tests, README, and copy review
 - [x] Workouts by hand
-- [ ] Deploy both
+- [x] Deploy both: live since 2026-12-28, by Renovate
+- [x] Share link, with tests, README, and copy review
+- [ ] Deploy the share link
 - [ ] The first automatic workout source
-- [ ] Share link
 
 ## Open questions
 
-1. Is the share link's design right? Recommended: yes, as above.
-2. Should a link show where a meal is from? A receipt's name is usually the restaurant, which says where someone was. Recommended: show items and calories, and leave out the name when there are items.
-3. Which workout source first? Recommended: Apple Health, starting with a try of the automation on the owner's iPhone.
+1. Which workout source first? Recommended: Apple Health, starting with a try of the automation on the owner's iPhone. How it would work was explained on 2026-12-28. The owner hasn't said yes or no.
+2. Should a gym visit stand in for a workout?
 
 ## Checks
 

@@ -24,11 +24,13 @@ import { db } from '../../src/db.server.ts';
 import { addBlock } from '../../src/fill.ts';
 import { DeviceForm, addDevice, notify, removeDevice, vapidKeys, webPush } from '../../src/push.ts';
 import { Refused } from '../../src/refused.ts';
+import { ShareForm, createShare, readShares, removeShare } from '../../src/shares.ts';
 import { MINUTE, formatRange, formatTime, workDateOf } from '../../src/time.ts';
 import { Calendars } from '../components/Calendars.tsx';
 import { JobName } from '../components/JobPicker.tsx';
 import { JotBox } from '../components/Jots.tsx';
 import { Notifications } from '../components/Notifications.tsx';
+import { Shares } from '../components/Shares.tsx';
 import { NoteField } from '../components/fields.tsx';
 import type { loader as jobsLoader } from './day.jobs.ts';
 import type { Route } from './+types/now';
@@ -49,6 +51,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     hasAssistant: assistant !== null,
     /** Null: this install can't read calendars. */
     accounts: calendars && readAccounts(db),
+    shares: readShares(db, now),
     connected: new URL(request.url).searchParams.get('calendar'),
   };
 }
@@ -78,6 +81,8 @@ const FinishedForm = CheckInForm.omit({ since: true }).extend({
 export interface NowResult {
   error: string | null;
   done?: { start: number; end: number; job: string | null };
+  /** A new share link. This is the only time it's sent. */
+  shared?: { id: string; url: string };
 }
 
 export async function action({ request }: Route.ActionArgs): Promise<NowResult> {
@@ -129,6 +134,14 @@ export async function action({ request }: Route.ActionArgs): Promise<NowResult> 
         await calendars.disconnect(z.string().parse(form.email));
         return { error: null };
       }
+      case 'share': {
+        const { id, code } = createShare(db, ShareForm.parse(form), now);
+        // In the fragment, so the code never reaches a server or proxy log.
+        return { error: null, shared: { id, url: `${config.publicBaseUrl}/shared#${code}` } };
+      }
+      case 'unshare':
+        removeShare(db, z.string().parse(form.id));
+        return { error: null };
       case 'test': {
         const message = { title: 'Nudges are on', body: 'Tap to check in.', url: '/now' };
         const { sent, errors } = await notify(db, webPush(db, config.publicBaseUrl), message);
@@ -156,7 +169,8 @@ const AHEAD = [
 ];
 
 export default function Now({ loaderData }: Route.ComponentProps) {
-  const { today, timezone, since, recent, plan, jobs, publicKey, hasAssistant, accounts, connected } = loaderData;
+  const { today, timezone, since, recent, plan, jobs, publicKey, hasAssistant, accounts, shares, connected } =
+    loaderData;
   const save = useFetcher<NowResult>();
   const [finished, setFinished] = useState(false);
   const { revalidate } = useRevalidator();
@@ -254,6 +268,7 @@ export default function Now({ loaderData }: Route.ComponentProps) {
         )}
         <Notifications publicKey={publicKey} />
         {accounts && <Calendars accounts={accounts} connected={connected} />}
+        <Shares shares={shares} timezone={timezone} />
       </Stack>
     </Container>
   );

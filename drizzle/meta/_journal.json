@@ -71,6 +71,13 @@
       "when": 1798494677275,
       "tag": "0009_small_catseye",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798500446415,
+      "tag": "0010_awesome_mordo",
+      "breakpoints": true
     }
   ]
 }

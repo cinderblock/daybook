@@ -15,6 +15,8 @@ export default [
   route('day/:date/sort', 'routes/day.sort.ts'),
   route('day/:date/still/:at', 'routes/day.still.ts'),
   route('view', 'routes/view.ts'),
+  route('shared', 'routes/shared.tsx'),
+  route('shared/open', 'routes/shared.open.ts'),
   route('calendar/connect', 'routes/calendar.connect.ts'),
   route('calendar/callback', 'routes/calendar.callback.ts'),
   route('signin', 'routes/signin.tsx'),

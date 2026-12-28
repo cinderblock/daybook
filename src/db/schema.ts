@@ -204,6 +204,20 @@ export const workout = sqliteTable(
   t => [index('workout_day').on(t.workDate)],
 );
 
+/** A link that shows someone food and workouts, and nothing else. */
+export const share = sqliteTable('share', {
+  id: text('id').primaryKey(),
+  /** SHA-256 of the code in the link. */
+  hash: text('hash').notNull().unique(),
+  /** Who it's for. Only the owner sees this. */
+  name: text('name').notNull(),
+  /** Whether it shows restaurant names, which can say where someone was. */
+  restaurants: flag('restaurants').notNull(),
+  createdAt: at('created_at').notNull(),
+  expiresAt: at('expires_at').notNull(),
+  openedAt: at('opened_at'),
+});
+
 /** The night a day began with, so it can start on the evening before. */
 export const sleep = sqliteTable('sleep', {
   workDate: text('work_date').primaryKey(),
