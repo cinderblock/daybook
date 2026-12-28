@@ -142,7 +142,7 @@ test('an event keeps nudges away, then one asks what it was for', async () => {
     {
       title: 'Design review, 10:00–11:30 AM',
       body: 'What was it for?',
-      url: `/day/${DAY}?event=${at('10:00')}`,
+      url: `/day/${DAY}?nudge=&event=${at('10:00')}`,
     },
   ]);
   report('11:40');
@@ -181,7 +181,7 @@ test('finished days still to send are asked about once a day, until they are sen
   publish(DAY);
   expect(await nudge('09:59')).toBeNull();
   expect(await nudge('10:00')).toMatchObject({ kind: 'unsent', days: ['2026-01-10', '2026-01-11'] });
-  expect(inbox[0]).toMatchObject({ url: '/day/2026-01-10', lasting: true });
+  expect(inbox[0]).toMatchObject({ url: '/day/2026-01-10?nudge=', lasting: true });
   expect(await nudge('15:00')).toBeNull();
   markSent('2026-01-10');
   markSent(DAY);

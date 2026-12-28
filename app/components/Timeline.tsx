@@ -4,6 +4,7 @@ import { Button } from 'react-aria-components';
 import type { Stretch } from '../../src/sleep.ts';
 import { MINUTE, formatRange, formatTime } from '../../src/time.ts';
 import { type Mark, type Timeline as Data, jobName } from '../../src/timeline.ts';
+import type { Label } from '../../src/views.ts';
 
 const PX_PER_MINUTE = 2;
 const LABEL_SPACE = 3;
@@ -63,27 +64,24 @@ export function Timeline({
 }
 
 /** What the colors mean. `live`: the day hasn't been reviewed, so what isn't matched to a job may still be work. */
-export function TimelineKey({ live }: { live: boolean }) {
+export function TimelineKey({ live, shown }: { live: boolean; shown: readonly Label[] }) {
+  const colors: [className: string, meaning: string, label?: Label][] = [
+    ['work', 'Work', 'work'],
+    ['gap', 'Gap', 'work'],
+    ['personal', live ? 'Not work, or not sorted' : 'Not work', 'personal'],
+    ['travel', 'Traveling', 'places'],
+    ['asleep', 'Asleep', 'sleep'],
+    ['skipped', 'Skipped'],
+  ];
   return (
     <ul className="key">
-      <li>
-        <i className="work" /> Work
-      </li>
-      <li>
-        <i className="gap" /> Gap
-      </li>
-      <li>
-        <i className="personal" /> {live ? 'Not work, or not sorted' : 'Not work'}
-      </li>
-      <li>
-        <i className="travel" /> Traveling
-      </li>
-      <li>
-        <i className="asleep" /> Asleep
-      </li>
-      <li>
-        <i className="skipped" /> Skipped
-      </li>
+      {colors
+        .filter(([, , label]) => !label || shown.includes(label))
+        .map(([className, meaning]) => (
+          <li key={className}>
+            <i className={className} /> {meaning}
+          </li>
+        ))}
     </ul>
   );
 }

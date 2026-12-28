@@ -3,11 +3,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link, useFetcher, useNavigate } from 'react-router';
 
 import { formatDate } from '../../src/time.ts';
+import { labelsOf, parseView } from '../../src/views.ts';
 import type { DayData } from '../day.server.ts';
 import type { loader as gapLoader } from '../routes/day.gap.ts';
 import type { Shared } from '../routes/day.tsx';
 import { Day } from './Day.tsx';
 import { FillBox } from './FillBox.tsx';
+import { ViewBar } from './ViewBar.tsx';
 
 /** About as tall as a day's sticky heading. The day under it is the one being looked at. */
 const HEADING = 80;
@@ -29,6 +31,7 @@ export function Feed({
   const start = first.day.workDate;
   const [dates, setDates] = useState([start]);
   const { feed, current } = useScrollPosition(start);
+  const work = labelsOf(parseView(shared.view)).includes('work');
   const [filling, setFilling] = useState({ open: false, date: start });
   const add = useCallback((date: string) => setDates(old => (old.includes(date) ? old : [...old, date].sort())), []);
 
@@ -63,17 +66,21 @@ export function Feed({
             <b>Captures may be missing.</b> Daybook hasn't been able to read idea-du-jour for over 30 minutes.
           </Text>
         )}
-        <div className="bar-buttons">
-          <Button variant="default" px="xs" component={Link} to="/now">
-            Check in
-          </Button>
-          {shared.hasAssistant && (
-            <Button px="xs" onClick={() => setFilling({ open: true, date: current })}>
-              What happened?
+        {/* For accounting for time, which isn't what a view without work is for. */}
+        {work && (
+          <div className="bar-buttons">
+            <Button variant="default" px="xs" component={Link} to="/now">
+              Check in
             </Button>
-          )}
-          <GapButtons current={current} />
-        </div>
+            {shared.hasAssistant && (
+              <Button px="xs" onClick={() => setFilling({ open: true, date: current })}>
+                What happened?
+              </Button>
+            )}
+            <GapButtons current={current} />
+          </div>
+        )}
+        <ViewBar view={shared.view} />
       </nav>
       {shared.hasAssistant && (
         // Kept, so closing it by accident doesn't lose what was typed.

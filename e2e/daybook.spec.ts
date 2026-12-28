@@ -291,7 +291,9 @@ test('without a Claude key or a Google client, their parts are hidden and the re
   await expect(page.getByRole('button', { name: 'Estimate calories' })).toHaveCount(0);
 });
 
-test('checking in for a while, then finishing early', async ({ page }) => {
+test('checking in for a while, then finishing early', async ({ page, request }) => {
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['check-in'])}` };
+  expect((await request.put(`/api/ingest/${DAY}`, { data: evidence, headers })).status()).toBe(200);
   await signIn(page);
   await page.getByRole('link', { name: 'Check in' }).click();
   await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
@@ -587,12 +589,13 @@ test('scrolling through days', async ({ page, request, context }) => {
   // The bottom bar fits a narrow phone, with no button's words cut off.
   await page.setViewportSize({ width: 375, height: 667 });
   const bar = page.getByRole('navigation', { name: 'Days' });
-  await expect(bar.getByRole('button')).toHaveCount(3);
+  await bar.getByRole('button', { name: 'Filter' }).click();
+  await expect(bar.getByRole('button', { name: 'Personal' })).toBeVisible();
   // A screenshot taken just as a day loads above comes out blank. What the browser draws doesn't.
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/feed-narrow.png' });
   expect(
-    await bar.locator('a, button, a *, button *').evaluateAll(all => {
+    await bar.locator('a, button, label, a *, button *').evaluateAll(all => {
       const fits = (e: Element) => {
         const { left, right } = e.getBoundingClientRect();
         return e.scrollWidth <= e.clientWidth && left >= 12 && right <= innerWidth - 12;
@@ -738,4 +741,78 @@ test('writing what just finished, with suggestions', async ({ page, request }) =
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page.getByText('Not work: Cleaning')).toBeVisible();
   await expect(page.getByText(/to sort/)).toHaveCount(0);
+});
+
+test('showing only some of a day', async ({ page, request, context }) => {
+  const problems: string[] = [];
+  page.on('pageerror', e => problems.push(e.message));
+  const [before, day] = ['2026-02-10', '2026-02-11'];
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['views'])}` };
+  for (const date of [before, day]) {
+    const moved = JSON.parse(JSON.stringify(evidence).replaceAll(DAY, date));
+    const meals = [{ key: `views-${date}`, at: `${date}T12:10:00-08:00`, name: 'Example Grill', calories: 640 }];
+    const sent = await request.put(`/api/ingest/${date}`, { data: { ...moved, meals }, headers });
+    expect(sent.status()).toBe(200);
+  }
+  await signIn(page);
+  await page.goto(`/day/${day}`);
+  const shown = dayIn(page, day);
+  const bar = page.getByRole('navigation', { name: 'Days' });
+  const view = bar.getByRole('radiogroup', { name: 'View' });
+  await expect(view.getByRole('radio', { name: 'Everything' })).toBeChecked();
+  await expect(dayIn(page, before).getByText('Loading…')).toHaveCount(0);
+
+  // Work keeps the hours, the gaps, and Send, and leaves out food and sleep.
+  await view.getByText('Work', { exact: true }).click();
+  await expect(shown.getByRole('button', { name: /^Hours/ })).not.toContainText('food');
+  await expect(shown.getByText('1.5 h, 2 gaps to fill')).toBeVisible();
+  await expect(shown.getByRole('button', { name: /^Send/ })).toBeVisible();
+  await expect(shown.getByText('To-dos hidden')).toHaveCount(0);
+  await expect(page.getByText(/Add sleep|Asleep\?/)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/view-work.png' });
+
+  // A trainer sees food, on every day, and that's all the browser is given.
+  await view.getByText('Trainer', { exact: true }).click();
+  await expect(shown.getByText('Example Grill').first()).toBeVisible();
+  await expect(shown.getByText('To-dos hidden')).toBeVisible();
+  for (const date of [before, day]) {
+    await expect(dayIn(page, date)).not.toContainText(/Widget|Office|Home|guitar|gap|Send|1\.5 h/);
+  }
+  await expect(bar.getByRole('button')).toHaveText([/Filter/]);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/view-trainer.png' });
+  for (const path of [`/day/${day}`, `/day/${before}/view.data`]) {
+    const body = await (await page.request.get(path)).text();
+    expect(body).toContain('Example Grill');
+    expect(body).not.toMatch(/Acme|Office|guitar|assembly/i);
+  }
+
+  // It's kept, and one label can be added to it.
+  await page.reload();
+  await expect(view.getByRole('radio', { name: 'Trainer' })).toBeChecked();
+  await bar.getByRole('button', { name: 'Filter' }).click();
+  await bar.getByRole('button', { name: 'Personal' }).click();
+  await expect(shown.getByText('guitar practice')).toBeVisible();
+  await expect(shown).not.toContainText(/Widget|Office/);
+  await expect(view.getByRole('radio', { checked: true })).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/view-filter.png' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/view-filter-wide.png' });
+
+  // A nudge asks about something, so it shows everything. After that, a view can be picked again.
+  await page.goto(`/day/${day}?nudge=`);
+  await expect(view.getByRole('radio', { name: 'Everything' })).toBeChecked();
+  await expect(page).toHaveURL(new RegExp(`/day/${day}$`));
+  await view.getByText('Trainer', { exact: true }).click();
+  await expect(shown.getByText('To-dos hidden')).toBeVisible();
+  await page.screenshot({ path: 'test-results/view-trainer-wide.png' });
+
+  // Signed out, a view can't be changed.
+  await context.clearCookies();
+  const refused = await page.request.post('/view', { form: { view: 'except:' }, maxRedirects: 0 });
+  expect(refused.headers()['set-cookie'] ?? '').not.toContain('view=');
+  expect(problems).toEqual([]);
 });

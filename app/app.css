@@ -42,7 +42,7 @@
 /* Tall enough that even a short last day can reach the top, and clear of the bar. */
 .day:last-child {
   min-height: 100dvh;
-  padding-bottom: 96px;
+  padding-bottom: 190px;
 }
 .day-head {
   position: sticky;
@@ -130,9 +130,40 @@
   font-size: 14px;
   white-space: nowrap;
 }
+.views,
+.views > [role='group'],
+.views .saved {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.views > [role='group'] {
+  flex-basis: 100%;
+}
+.views > [hidden] {
+  display: none;
+}
+.views .chip {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font: 14px/22px var(--mantine-font-family);
+  cursor: pointer;
+}
+.views .chip[data-selected] {
+  border-color: var(--work);
+  background: color-mix(in srgb, var(--work) 18%, var(--page));
+}
 .columns {
   display: grid;
   gap: 12px;
+}
+.columns[data-only-lists] {
+  padding-top: 16px;
 }
 @media (min-width: 62em) {
   .columns {
@@ -152,6 +183,14 @@
   }
   .unfold {
     display: none;
+  }
+  .columns[data-only-lists] {
+    grid-template-columns: minmax(0, 560px);
+  }
+  .columns[data-only-lists] .details {
+    grid-area: auto;
+    position: static;
+    margin-left: 24px;
   }
 }
 .sr-only {

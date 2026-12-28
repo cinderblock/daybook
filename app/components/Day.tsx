@@ -6,6 +6,7 @@ import { useFetcher } from 'react-router';
 import type { DayView } from '../../src/days.ts';
 import { formatDate } from '../../src/time.ts';
 import type { Mark } from '../../src/timeline.ts';
+import { LABELS } from '../../src/views.ts';
 import type { DayData } from '../day.server.ts';
 import type { Result, Shared } from '../routes/day.tsx';
 import type { clientLoader } from '../routes/day.view.ts';
@@ -112,7 +113,7 @@ function targetOf(mark: Mark, answers: DayView['answers']): Target {
 }
 
 function DayBody({ data, event, shared, heading }: { data: DayData; event: number; shared: Shared; heading: string }) {
-  const { day, night, asleep, pictures, meals, clock, timesheetUrl, sorting } = data;
+  const { day, shown, hidesTodo, night, asleep, pictures, meals, clock, timesheetUrl, sorting } = data;
   const { workDate, lines } = day;
   const { timezone, hasAssistant, usual, autoSort } = shared;
   const [target, setTarget] = useState<Target | null>(() => {
@@ -131,6 +132,18 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
   const problems = lines.filter(l => l.problem).length;
   const calories = meals.reduce((sum, m) => sum + (m.calories ?? 0), 0);
   const unsorted = sorting?.filter(s => s.kind === null).length ?? 0;
+  const hours = shown.includes('work');
+  const food = shown.includes('food');
+  const facts = [
+    hours && `${total} h`,
+    gaps > 0 && `${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill`,
+    notes > 0 && `${notes} ${notes === 1 ? 'note' : 'notes'} to sort`,
+    !hours && calories > 0 && `${calories.toLocaleString('en-US')} kcal`,
+  ].filter(Boolean);
+  const lists = [hours && 'hours', food && 'food'].filter(Boolean).join(' and ');
+  // With only lists to see, there's no timeline to fold them away for.
+  const onlyLists = shown.every(l => l === 'food');
+  const folds = lists !== '' && !onlyLists;
   // What's folded away on a phone, in a line.
   const summary = [
     lines.length > 0 && `${lines.length} ${lines.length === 1 ? 'job' : 'jobs'}`,
@@ -147,8 +160,12 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
             {formatDate(workDate)} <small>{workDate}</small>
           </Title>
           <Text size="sm" fw={600}>
-            {total} h{gaps > 0 && `, ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill`}
-            {notes > 0 && `, ${notes} ${notes === 1 ? 'note' : 'notes'} to sort`}
+            {facts.join(', ')}
+            {hidesTodo && (
+              <Text span inherit fw={400} c="dimmed">
+                {facts.length > 0 && ' · '}To-dos hidden
+              </Text>
+            )}
           </Text>
         </div>
         {unsent > 0 && (
@@ -173,50 +190,60 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
           </Alert>
         )}
       </div>
-      <div className="columns">
+      <div className="columns" data-only-lists={onlyLists || undefined}>
         <div className="details">
-          <AriaButton className="unfold" aria-expanded={open} aria-controls={details} onPress={() => setOpen(!open)}>
-            <b>Hours and food</b> <span>{summary.join(', ')}</span>
-            <i aria-hidden>{open ? '−' : '+'}</i>
-          </AriaButton>
-          <div id={details} className="folded" data-open={open || undefined}>
-            <section aria-label="Hours">
-              <LineList workDate={workDate} lines={lines} timesheetUrl={timesheetUrl} />
-              <Text size="sm" c="dimmed" mt="xs">
-                Hours arrive as drafts.{' '}
-                <Anchor href={timesheetUrl} inherit>
-                  Submit them in LibreHours
-                </Anchor>
-              </Text>
-            </section>
-            <Food
-              workDate={workDate}
-              meals={meals}
-              usual={usual}
-              clock={clock}
-              timezone={timezone}
-              hasAssistant={hasAssistant}
-            />
+          {folds && (
+            <AriaButton className="unfold" aria-expanded={open} aria-controls={details} onPress={() => setOpen(!open)}>
+              <b>{lists[0]!.toUpperCase() + lists.slice(1)}</b> <span>{summary.join(', ')}</span>
+              <i aria-hidden>{open ? '−' : '+'}</i>
+            </AriaButton>
+          )}
+          <div id={details} className="folded" data-open={open || !folds || undefined}>
+            {hours && (
+              <section aria-label="Hours">
+                <LineList workDate={workDate} lines={lines} timesheetUrl={timesheetUrl} />
+                <Text size="sm" c="dimmed" mt="xs">
+                  Hours arrive as drafts.{' '}
+                  <Anchor href={timesheetUrl} inherit>
+                    Submit them in LibreHours
+                  </Anchor>
+                </Text>
+              </section>
+            )}
+            {food && (
+              <Food
+                workDate={workDate}
+                meals={meals}
+                usual={usual}
+                clock={clock}
+                timezone={timezone}
+                hasAssistant={hasAssistant}
+              />
+            )}
             {sorting && sorting.length > 0 && <Sorting workDate={workDate} items={sorting} auto={autoSort} />}
-            {day.timeline && <TimelineKey live={day.live} />}
+            {day.timeline && <TimelineKey live={day.live} shown={shown} />}
           </div>
         </div>
-        <section className="when" aria-label="Timeline">
-          <Night workDate={workDate} night={night} timezone={timezone} />
-          {day.timeline ? (
-            <Timeline
-              timeline={day.timeline}
-              asleep={asleep}
-              timezone={timezone}
-              onPick={mark => {
-                if (mark.kind === 'jot') setJot({ id: mark.jot!, at: mark.start, text: mark.text });
-                else setTarget(targetOf(mark, day.answers));
-              }}
-            />
-          ) : (
-            <Text className="empty">Nothing was recorded this day.</Text>
-          )}
-        </section>
+        {!onlyLists && (
+          <section className="when" aria-label="Timeline">
+            <Night workDate={workDate} night={night} showsSleep={shown.includes('sleep')} timezone={timezone} />
+            {day.timeline ? (
+              <Timeline
+                timeline={day.timeline}
+                asleep={asleep}
+                timezone={timezone}
+                onPick={mark => {
+                  if (mark.kind === 'jot') setJot({ id: mark.jot!, at: mark.start, text: mark.text });
+                  else setTarget(targetOf(mark, day.answers));
+                }}
+              />
+            ) : (
+              <Text className="empty">
+                {shown.length === LABELS.length ? 'Nothing was recorded this day.' : 'Nothing to show in this view.'}
+              </Text>
+            )}
+          </section>
+        )}
       </div>
       <AnswerSheet
         target={target}

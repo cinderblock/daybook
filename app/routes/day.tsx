@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router';
+import { redirect, useSearchParams } from 'react-router';
 import { z } from 'zod';
 
 import { assistant } from '../../src/assistant.server.ts';
@@ -15,23 +15,35 @@ import { sortsByItself } from '../../src/sorting.ts';
 import { isWorkDate } from '../../src/time.ts';
 import { timesheet } from '../../src/timesheet.server.ts';
 import { TimesheetError } from '../../src/timesheet/types.ts';
+import { EVERYTHING, formatView, labelsOf, showsEither } from '../../src/views.ts';
 import { Feed } from '../components/Feed.tsx';
 import { loadDay } from '../day.server.ts';
+import { keepView, readView } from '../view.server.ts';
 import type { Route } from './+types/day';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   await requireOwner(request);
+  const view = await readView(request);
+  const shown = labelsOf(view);
+  const url = new URL(request.url);
+  if (url.searchParams.has('nudge')) {
+    // What a nudge asks about has to be here. Only on arriving, so another view can be picked after.
+    url.searchParams.delete('nudge');
+    const headers = showsEither(shown) ? undefined : { 'Set-Cookie': await keepView(EVERYTHING) };
+    throw redirect(url.pathname + url.search, { headers });
+  }
   return {
-    first: await loadDay(params.date),
+    first: await loadDay(params.date, shown),
     /** The same for every day. */
     shared: {
-      usual: usualMeals(db, Date.now()),
+      view: formatView(view),
+      usual: shown.includes('food') ? usualMeals(db, Date.now()) : [],
       timezone: config.timezone,
       hasAssistant: assistant !== null,
       autoSort: sortsByItself(db),
     },
-    calendarProblem: calendars !== null && readAccounts(db).some(a => a.problem),
-    captureProblem: captures?.overdue(Date.now()) ?? false,
+    calendarProblem: showsEither(shown) && calendars !== null && readAccounts(db).some(a => a.problem),
+    captureProblem: showsEither(shown) && (captures?.overdue(Date.now()) ?? false),
   };
 }
 export type Shared = Awaited<ReturnType<typeof loader>>['shared'];

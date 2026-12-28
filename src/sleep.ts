@@ -6,6 +6,7 @@ import { type Db, schema } from './db/index.ts';
 import { Refused } from './refused.ts';
 import { MINUTE, addDays, atClock, clock24, isClock } from './time.ts';
 import { MIN_GAP } from './timeline.ts';
+import { LABELS, type Label, showDay } from './views.ts';
 
 const { answer, capture, meal, sleep, span } = schema;
 
@@ -97,7 +98,14 @@ function awakeAround(db: Db, workDate: string, now: number, timezone: string): S
   return known;
 }
 
-export function readNight(db: Db, day: DayView, now: number, timezone: string): Night {
+/** `day` is what's shown of it. The skipped time before it runs from what's shown of the day before. */
+export function readNight(
+  db: Db,
+  day: DayView,
+  now: number,
+  timezone: string,
+  shownLabels: readonly Label[] = LABELS,
+): Night {
   const { workDate, previous, timeline } = day;
   const row = db.select().from(sleep).where(eq(sleep.workDate, workDate)).get();
   const said = row ? timed(row) : null;
@@ -105,11 +113,16 @@ export function readNight(db: Db, day: DayView, now: number, timezone: string): 
   const guess = said ? null : guessSleep(awakeAround(db, workDate, now, timezone), night);
   const shown = said ?? guess;
 
-  const before = previous ? readDay(db, previous, now)?.timeline?.end : undefined;
+  const last = previous && readDay(db, previous, now);
+  const before = last ? showDay(last, shownLabels).timeline?.end : undefined;
   const parts: Night['parts'] = [];
   const skip = (start: number | undefined, end: number | undefined) => {
     if (start !== undefined && end !== undefined && end - start >= MIN_GAP) parts.push({ kind: 'skipped', start, end });
   };
+  if (!shownLabels.includes('sleep')) {
+    skip(before, timeline?.start);
+    return { sleep: null, guess: null, parts, times: { start: '', end: '' }, recent: null };
+  }
   if (shown) {
     skip(before, shown.start);
     parts.push({ kind: 'sleep', ...shown });

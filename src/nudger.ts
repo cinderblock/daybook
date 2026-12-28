@@ -20,7 +20,7 @@ export function wording(n: Nudge, timezone: string): Message {
     return {
       title: many ? `${n.days.length} days to send` : '1 day to send',
       body: many ? `Start with ${formatDate(oldest)}, ${oldest}.` : `${formatDate(oldest)}, ${oldest}, is ready.`,
-      url: `/day/${oldest}`,
+      url: `/day/${oldest}?nudge=`,
       lasting: true,
     };
   }
@@ -31,7 +31,7 @@ export function wording(n: Nudge, timezone: string): Message {
       // Notifications show on a locked phone.
       title: `${hidden ? 'Private event' : title}, ${formatRange(start, n.about, timezone)}`,
       body: 'What was it for?',
-      url: `/day/${workDateOf(start, timezone)}?event=${start}`,
+      url: `/day/${workDateOf(start, timezone)}?nudge=&event=${start}`,
     };
   }
   const job = n.job?.slice(n.job.lastIndexOf(':') + 1);

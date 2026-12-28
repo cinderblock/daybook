@@ -12,7 +12,17 @@ import { ClockField } from './fields.tsx';
 const SLEEP_PX_PER_HOUR = 12;
 
 /** What's between two days' timelines: the sleep, and the time left out. */
-export function Night({ workDate, night, timezone }: { workDate: string; night: Data; timezone: string }) {
+export function Night({
+  workDate,
+  night,
+  showsSleep,
+  timezone,
+}: {
+  workDate: string;
+  night: Data;
+  showsSleep: boolean;
+  timezone: string;
+}) {
   const [open, setOpen] = useState(false);
   const { sleep, parts } = night;
   return (
@@ -48,7 +58,7 @@ export function Night({ workDate, night, timezone }: { workDate: string; night: 
             </li>
           );
         })}
-        {!parts.some(p => p.kind === 'sleep') && (
+        {showsSleep && !parts.some(p => p.kind === 'sleep') && (
           <li>
             <AriaButton className="pick" onPress={() => setOpen(true)}>
               <u>Add sleep</u>
