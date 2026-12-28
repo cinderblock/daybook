@@ -2,13 +2,15 @@
 
 **Goal:** see only what matters right now. Looking at work shouldn't show food details, and talking with a trainer should show only food and workouts.
 
-**Status:** labels, saved views, workouts by hand, and the share link are built. The first automatic workout source waits for a try on the owner's iPhone.
+**Status:** labels, saved views, workouts by hand, and the share link are built. Automatic workouts wait for a test on the owner's iPhone.
 
 ## Decided by the owner
 
 - Filter labels that can include or exclude.
 - The trainer view is on the owner's own phone first. Later, a share link that shows a trainer only certain things.
 - The share link's design, as below, on 2026-12-28. Whether it shows restaurant names is a choice on each link.
+- Apple Health is the first automatic source to try. Agreed on 2026-12-28.
+- A visit to the gym counts as a workout when nothing else recorded one. Agreed on 2026-12-28, to be built once the iPhone test below says what the Shortcut can do.
 - Workouts are recorded in Wodify, maybe LibreClub later, and in Apple Health when the owner remembers to start one.
 
 ## Views, as built
@@ -30,15 +32,19 @@
 
 ## Workout sources
 
-- **Apple Health** has no web API, so the phone has to send it.
-  - Apple's guide lists “Apple Watch Workout” among the automations that can run by themselves, and has an “Allow Running When Locked” setting: https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios
-  - Not verified: that the shortcut can read the workout's kind, start, and end, and that it can while the phone is locked. Only a try on an iPhone settles it.
+- **Apple Health** has no web API, so the phone has to send it, with a Shortcut that runs when a workout ends. Read on 2026-12-28, with nothing tried on a phone yet:
+  - Apple lists “Apple Watch Workout” among the automations that can run by themselves, and has an “Allow Running When Locked” setting: https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios
+  - iOS 27.2 adds the Fitness app to that automation: https://support.apple.com/en-us/149045
+  - No page found says what the automation passes to the Shortcut.
+  - People disagree on whether Apple's own Shortcuts can read a workout. One says there is no “Find Workouts” action (https://github.com/mrlopez8616-afk/Resonance/pull/69), and another's steps use one, untried (https://github.com/tm2525/adhd/pull/12). The free Actions app has “Find Workout”: https://sindresorhus.com/actions
+  - Health data can't be read from 10 minutes after the phone locks until it's unlocked: https://support.apple.com/en-ca/guide/security/sec88be9900f/web. So a Shortcut that has to look the workout up may fail when a workout ends with the phone locked, and sending it at the next unlock or once a day would be the way around that.
+  - **The test on the owner's iPhone** answers three things: what the automation passes, whether “Find Workouts” is there, and whether each works after more than 10 minutes locked.
 - **Wodify** can't be read for one athlete. Checked in its docs on 2026-12-28:
   - Only the gym can make an API key, in Wodify Core: https://docs.wodify.com/docs/authentication.md
   - Class sign-ins come for every member at once, with nothing listed to pick one: https://docs.wodify.com/reference/get_clientsignins-1.md
   - The only performance results found are for leads: https://docs.wodify.com/reference/get_leadperformanceresults_bycomponent-1
 - **LibreClub** is ours, so it could offer a `read` token as idea-du-jour does.
-- **A visit to the gym** could stand in for a workout, since a sender already knows where someone was. It gives the time and not what was done. The owner hasn't answered this.
+- **A visit to the gym** can stand in for a workout, since a sender already knows where someone was. It gives the time and not what was done. A place needs a way to be marked as a gym, as `workplace` does for work.
 
 ## Share link, as built
 
@@ -56,12 +62,9 @@
 - [x] Deploy both: live since 2026-12-28, by Renovate
 - [x] Share link, with tests, README, and copy review
 - [ ] Deploy the share link
-- [ ] The first automatic workout source
-
-## Open questions
-
-1. Which workout source first? Recommended: Apple Health, starting with a try of the automation on the owner's iPhone. How it would work was explained on 2026-12-28. The owner hasn't said yes or no.
-2. Should a gym visit stand in for a workout?
+- [ ] Test the Shortcut on the owner's iPhone
+- [ ] Apple Health as the first automatic workout source
+- [ ] A gym visit counts as a workout when nothing else recorded one
 
 ## Checks
 
