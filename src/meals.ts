@@ -11,6 +11,8 @@ const { day, meal } = schema;
 
 const USUAL_DAYS = 90;
 const USUAL = 5;
+/** Meals this close together are probably one meal that arrived twice. */
+const SAME_MEAL = 60 * MINUTE;
 
 export const calories = z.number().int().min(0).max(10_000);
 export const MealItem = z.object({ name: z.string().trim().min(1).max(200), calories: calories.nullable() });
@@ -120,16 +122,40 @@ export const MealIn = z.object({
     .max(50)
     .default([]),
   calories: calories.nullable().default(null),
+  /** Add it even though it looks like a meal that's already here. */
+  separate: z.boolean().default(false),
 });
 
 export type MealIn = z.infer<typeof MealIn>;
 
-/** Take in meals, or correct ones sent before. Returns the keys left alone, because they were changed or removed here. */
-export function receiveMeals(tx: Db, workDate: string, meals: MealIn[], timezone: string): string[] {
-  const kept: string[] = [];
-  for (const m of meals) {
-    if (workDateOf(m.at.getTime(), timezone) !== workDate) {
+/** What became of the meals that weren't taken in. */
+export interface MealsAnswer {
+  /** Keys left alone, because those meals were changed or removed here. */
+  keptMeals: string[];
+  /** Meals not added, each with the one already here that it looks like. */
+  duplicateMeals: { key: string; of: { key: string | null; at: string; name: string } }[];
+}
+
+/** Take in meals, or correct ones sent before. A new one that looks like a meal already here isn't added. */
+export function receiveMeals(tx: Db, workDate: string, meals: MealIn[], timezone: string): MealsAnswer {
+  const answer: MealsAnswer = { keptMeals: [], duplicateMeals: [] };
+  const sent = new Set(meals.map(m => m.key));
+  const all = tx.select().from(meal).where(eq(meal.workDate, workDate)).all();
+  // Meals sent together are known to be different.
+  const others = all.filter(o => !o.deletedAt && !(o.key && sent.has(o.key)));
+  for (const { separate, ...m } of meals) {
+    const at = m.at.getTime();
+    if (workDateOf(at, timezone) !== workDate) {
       throw new RangeError(`"${m.name}" was at ${m.at.toISOString()}, which isn't in the work day ${workDate}`);
+    }
+    const isNew = !tx.select().from(meal).where(eq(meal.key, m.key)).get();
+    const same = (o: (typeof others)[number]) =>
+      Math.abs(o.at.getTime() - at) <= SAME_MEAL || o.name.toLowerCase() === m.name.toLowerCase();
+    const twin = isNew && !separate && others.find(same);
+    if (twin) {
+      const of = { key: twin.key, at: twin.at.toISOString(), name: twin.name };
+      answer.duplicateMeals.push({ key: m.key, of });
+      continue;
     }
     const taken = tx
       .insert(meal)
@@ -141,15 +167,15 @@ export function receiveMeals(tx: Db, workDate: string, meals: MealIn[], timezone
       })
       .returning()
       .get();
-    if (!taken) kept.push(m.key);
+    if (!taken) answer.keptMeals.push(m.key);
   }
-  return kept;
+  return answer;
 }
 
 /** Meals sent alone, leaving the rest of the day as it is. */
 export const MealsIn = z.object({ meals: z.array(MealIn).min(1).max(50) });
 
-export function publishMeals(db: Db, workDate: string, meals: MealIn[], timezone: string): string[] {
+export function publishMeals(db: Db, workDate: string, meals: MealIn[], timezone: string): MealsAnswer {
   return db.transaction(tx => {
     // A day is only shown once it's here. Sending it later replaces the warning.
     tx.insert(day)

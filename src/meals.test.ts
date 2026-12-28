@@ -65,13 +65,44 @@ test('sending a receipt again corrects it, until it is changed or removed here',
   removeMeal(db, DAY, c!.id);
   const fixed = { name: 'Half a burger', items: [], calories: 350 };
   const again = ['a', 'b', 'c'].map(key => ({ ...receipt(key, `${DAY}T12:40:00-08:00`), ...fixed }));
-  expect(publish(...again)).toEqual(['b', 'c']);
+  expect(publish(...again).keptMeals).toEqual(['b', 'c']);
   expect(readMeals(db, DAY, TZ)).toEqual([
     { ...b!, name: 'Shared lunch', items: [], calories: 700 },
     { ...a!, ...fixed, at: Date.parse(`${DAY}T12:40:00-08:00`), time: '12:40' },
   ]);
-  expect(publish(receipt('a'))).toEqual([]);
+  expect(publish(receipt('a'))).toEqual({ keptMeals: [], duplicateMeals: [] });
   expect(readMeals(db, DAY, TZ)).toContainEqual(a!);
+});
+
+test('a meal that is already here is not added again', () => {
+  eat('Tacos', 600, '12:40');
+  const sent = (key: string, hhmm: string, name: string, more = {}) => ({
+    key,
+    at: `${DAY}T${hhmm}:00-08:00`,
+    name,
+    ...more,
+  });
+  const of = { key: null, at: `${DAY}T20:40:00.000Z`, name: 'Tacos' };
+  // Close in time under any name, or the same name at any time that day.
+  expect(publish(sent('a', '11:40', 'Example Taqueria'), sent('b', '18:00', 'tacos')).duplicateMeals).toEqual([
+    { key: 'a', of },
+    { key: 'b', of },
+  ]);
+  expect(names()).toEqual(['Tacos']);
+  // Further apart, or known to be another meal.
+  publish(sent('c', '11:39', 'Coffee'), sent('d', '12:45', 'Cake', { separate: true }));
+  expect(names()).toEqual(['Coffee', 'Tacos', 'Cake']);
+  // Sent together, meals are different. Sent later under a new key, one is a duplicate.
+  publish(sent('e', '18:40', 'Bowl'), sent('f', '18:40', 'Lemonade'));
+  expect(publish(sent('g', '18:30', 'Bowl and lemonade')).duplicateMeals).toMatchObject([{ key: 'g' }]);
+  expect(publish(sent('e', '18:45', 'Big bowl')).duplicateMeals).toEqual([]);
+  // One that was removed is out of the way.
+  removeMeal(db, DAY, readMeals(db, DAY, TZ).find(m => m.name === 'Tacos')!.id);
+  expect(publish(sent('b', '18:00', 'tacos'), sent('e', '18:45', 'Big bowl'), sent('f', '18:40', 'Lemonade'))).toEqual({
+    keptMeals: [],
+    duplicateMeals: [],
+  });
+  expect(names()).toEqual(['Coffee', 'Cake', 'tacos', 'Lemonade', 'Big bowl']);
 });
 
 test('meals can be sent alone, and the rest of the day stays', () => {
@@ -81,7 +112,7 @@ test('meals can be sent alone, and the rest of the day stays', () => {
   const lines = [{ job: 'Widget', hours: 1, note: 'Prints' }];
   publishDay(db, DAY, Evidence.parse({ spans, lines, warnings: ['One machine was off.'] }), TZ);
   const before = readDay(db, DAY, NOW);
-  expect(alone(receipt('a'))).toEqual([]);
+  expect(alone(receipt('a'))).toEqual({ keptMeals: [], duplicateMeals: [] });
   expect(readDay(db, DAY, NOW)).toEqual(before);
   expect(names()).toEqual(['Example Grill']);
   expect(() => alone(receipt('b'), receipt('c', '2026-01-14T12:00:00-08:00'))).toThrow("isn't in the work day");

@@ -5,7 +5,7 @@ import { eventsOn } from './calendars.ts';
 import { capturesOn } from './captures.ts';
 import { type Db, schema } from './db/index.ts';
 import { jotsOn, markSorted } from './jots.ts';
-import { MealIn, receiveMeals } from './meals.ts';
+import { MealIn, type MealsAnswer, receiveMeals } from './meals.ts';
 import { withJobs } from './sorting.ts';
 import { workDateOf } from './time.ts';
 import { Refused } from './refused.ts';
@@ -46,7 +46,7 @@ export const Evidence = z.object({
     )
     .max(100)
     .refine(l => new Set(l.map(x => x.job)).size === l.length, 'one line per job'),
-  /** From receipts. Sending one again corrects it, unless it was changed or removed here. */
+  /** From receipts. Sending one again corrects it, unless it was changed or removed here. Duplicates aren't added. */
   meals: z.array(MealIn).max(50).default([]),
   /** Ids of notes that were unsorted, and that `spans` and `lines` now account for. */
   sorted: z.array(z.uuid()).max(100).default([]),
@@ -56,8 +56,8 @@ export const Evidence = z.object({
 });
 export type Evidence = z.infer<typeof Evidence>;
 
-/** Take in a day. Answers, sent lines and lines changed by hand are kept. Returns the keys of meals that were too. */
-export function publishDay(db: Db, workDate: string, evidence: Evidence, timezone: string): string[] {
+/** Take in a day. Answers, sent lines and lines changed by hand are kept. Returns what became of meals it didn't take in. */
+export function publishDay(db: Db, workDate: string, evidence: Evidence, timezone: string): MealsAnswer {
   for (const s of evidence.spans) {
     if (workDateOf(s.start.getTime(), timezone) !== workDate) {
       throw new RangeError(`"${s.label}" starts ${s.start.toISOString()}, which isn't in the work day ${workDate}`);
@@ -75,7 +75,7 @@ export function publishDay(db: Db, workDate: string, evidence: Evidence, timezon
         .values(evidence.spans.map(({ start, end, ...s }) => ({ workDate, startAt: start, endAt: end, ...s })))
         .run();
     }
-    const keptMeals = receiveMeals(tx as unknown as Db, workDate, evidence.meals, timezone);
+    const mealsAnswer = receiveMeals(tx as unknown as Db, workDate, evidence.meals, timezone);
     markSorted(tx as unknown as Db, workDate, evidence.sorted, Date.now());
     const untouched = and(eq(line.workDate, workDate), isNull(line.sentAt), eq(line.edited, false));
     const wanted = new Map(evidence.lines.map(l => [l.job, l]));
@@ -91,7 +91,7 @@ export function publishDay(db: Db, workDate: string, evidence: Evidence, timezon
         .onConflictDoNothing({ target: [line.workDate, line.job] })
         .run();
     }
-    return keptMeals;
+    return mealsAnswer;
   });
 }
 

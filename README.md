@@ -47,7 +47,8 @@ they're deleted after four days. They're files in a folder named after the datab
 the database doesn't keep them. Leave that folder out of other backups.
 
 The token can also read what the computer needs before it sends a day: the notes still to sort (see Nudges), and the time
-already filled in. Those, the gaps, and which of its meals you changed or removed are all it can read.
+already filled in. The token can read only those, the gaps, which
+of its meals you changed or removed, and the time, name, and key of any meal that matched a new one.
 
     GET /api/ingest/2026-01-13    {"unsorted": [{"id", "at", "text"}], "filled": [{"start", "end", "job", "hours", "note"}]}
 
@@ -84,6 +85,10 @@ Each day keeps what you ate, with calories, under â€œHours, food, and workoutsâ€
 `meals` from receipts with the day, each with a unique `key`. Sending the same `key` again updates that meal, unless you
 changed or removed it in Daybook: then it stays as you left it, and the answer lists its key in `keptMeals`. Leaving a
 meal out doesn't remove it. Food never goes to LibreHours.
+
+Daybook skips a meal with a new `key` if that day already has a meal within an hour of it or with the same name
+(ignoring case). Removed meals don't count. The answer lists its key in `duplicateMeals` with the meal it matched. If they
+really are two meals, send it with `"separate": true`. Meals in the same request never match each other.
 
 A publisher can also send meals alone, with the same rules. The rest of the day stays as it is, and a day that isn't in
 Daybook yet is added, with a warning that it only has meals. `calories` and `items` are optional:

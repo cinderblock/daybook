@@ -8,5 +8,5 @@ import type { Route } from './+types/api.ingest.meals';
 export const action = ({ request, params }: Route.ActionArgs) =>
   receive(request, params.date, MealsIn, ({ meals }) => ({
     url: `${config.publicBaseUrl}/day/${params.date}`,
-    keptMeals: publishMeals(db, params.date, meals, config.timezone),
+    ...publishMeals(db, params.date, meals, config.timezone),
   }));

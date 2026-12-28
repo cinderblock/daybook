@@ -22,11 +22,11 @@ export function loader({ request, params }: Route.LoaderArgs) {
 /** PUT one day's evidence. The answer lists the gaps left and the stills each has, so the sender can add more. */
 export const action = ({ request, params }: Route.ActionArgs) =>
   receive(request, params.date, Evidence, async evidence => {
-    const keptMeals = publishDay(db, params.date, evidence, config.timezone);
+    const mealsAnswer = publishDay(db, params.date, evidence, config.timezone);
     const now = Date.now();
     const marks = readDay(db, params.date)?.timeline?.marks.filter(m => m.kind === 'gap') ?? [];
     const gaps = await Promise.all(
       marks.map(async ({ start, end }) => ({ start, end, stills: await stills.between(start, end!, now) })),
     );
-    return { url: `${config.publicBaseUrl}/day/${params.date}`, gaps, keptMeals };
+    return { url: `${config.publicBaseUrl}/day/${params.date}`, gaps, ...mealsAnswer };
   });
