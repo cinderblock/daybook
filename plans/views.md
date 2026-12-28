@@ -38,7 +38,8 @@
   - No page found says what the automation passes to the Shortcut.
   - People disagree on whether Apple's own Shortcuts can read a workout. One says there is no “Find Workouts” action (https://github.com/mrlopez8616-afk/Resonance/pull/69), and another's steps use one, untried (https://github.com/tm2525/adhd/pull/12). The free Actions app has “Find Workout”: https://sindresorhus.com/actions
   - Health data can't be read from 10 minutes after the phone locks until it's unlocked: https://support.apple.com/en-ca/guide/security/sec88be9900f/web. So a Shortcut that has to look the workout up may fail when a workout ends with the phone locked, and sending it at the next unlock or once a day would be the way around that.
-  - **The test on the owner's iPhone** answers three things: what the automation passes, whether “Find Workouts” is there, and whether each works after more than 10 minutes locked.
+  - The Shortcuts app in macOS 12 can log or start a workout, and has no action that finds one.
+  - **The test on the owner's iPhone** shows what the automation passes, and whether it runs after more than 10 minutes locked. Its Shortcut is generated and signed on the owner's Mac, as idea-du-jour's is, and was put in their iCloud Drive on 2026-12-28. It shows two notifications: the time and the input, then the input's type and name. The automation has to be added on the phone. If the input is empty or useless, the next try is “Find Workout” from the Actions app.
 - **Wodify** can't be read for one athlete. Checked in its docs on 2026-12-28:
   - Only the gym can make an API key, in Wodify Core: https://docs.wodify.com/docs/authentication.md
   - Class sign-ins come for every member at once, with nothing listed to pick one: https://docs.wodify.com/reference/get_clientsignins-1.md
