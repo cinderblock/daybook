@@ -57,6 +57,13 @@
       "when": 1798344611924,
       "tag": "0007_hard_pyro",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798493505869,
+      "tag": "0008_premium_chimera",
+      "breakpoints": true
     }
   ]
 }

@@ -34,7 +34,7 @@ they're deleted after four days. They're files in a folder named after the datab
 the database doesn't keep them. Leave that folder out of other backups.
 
 The token can also read what the computer needs before it sends a day: the notes still to sort (see Nudges), and the time
-already filled in. Those and the gaps are all it can read.
+already filled in. Those, the gaps, and which of its meals you changed or removed are all it can read.
 
     GET /api/ingest/2026-01-13    {"unsorted": [{"id", "at", "text"}], "filled": [{"start", "end", "job", "hours", "note"}]}
 
@@ -68,8 +68,14 @@ count toward the 7-day average. Sleep isn't sent to LibreHours or Claude.
 ## Food
 
 Each day keeps what you ate, with calories, under “Hours and food”. What you eat most is one tap. A publisher can send
-`meals` from receipts with the day, each with a `key`: it arrives once, and one you remove stays removed. Food never
-goes to LibreHours.
+`meals` from receipts with the day, each with a unique `key`. Sending the same `key` again updates that meal, unless you
+changed or removed it in Daybook: then it stays as you left it, and the answer lists its key in `keptMeals`. Leaving a
+meal out doesn't remove it. Food never goes to LibreHours.
+
+A publisher can also send meals alone, with the same rules. The rest of the day stays as it is, and a day that isn't in
+Daybook yet is added, with a warning that it only has meals. `calories` and `items` are optional:
+
+    PUT /api/ingest/2026-01-13/meals    {"meals": [{"key", "at", "name", "calories", "items": [{"name", "calories"}]}]}
 
 ## Calendars (optional)
 

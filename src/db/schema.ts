@@ -185,6 +185,8 @@ export const meal = sqliteTable(
     calories: integer('calories'),
     /** Which receipt it came from. Null: entered here. */
     key: text('key').unique(),
+    /** Changed here by hand, so the sender no longer can. */
+    edited: flag('edited').notNull().default(false),
     deletedAt: at('deleted_at'),
   },
   t => [index('meal_day').on(t.workDate)],

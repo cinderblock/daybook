@@ -228,6 +228,17 @@ test('food by hand, by photo, by receipt, and the usual', async ({ page, request
   await expect(food.getByText('No calories yet')).toBeVisible();
   await food.getByRole('button', { name: 'Edit Example Grill' }).click();
   await expect(sheet.getByLabel('What was it?')).toHaveValue('Example Grill: Burger');
+
+  // The sender corrects it, without sending the day again.
+  const alone = `/api/ingest/${day}/meals`;
+  const data = { meals: [{ ...meals[0], name: 'Example Diner', calories: 650 }] };
+  expect((await request.put(alone, { data })).status()).toBe(401);
+  expect((await request.put(alone, { data: { meals: [] }, headers })).status()).toBe(400);
+  expect(await (await request.put(alone, { data, headers })).json()).toMatchObject({ keptMeals: [] });
+  await page.reload();
+  await unfold(dayIn(page, day));
+  await expect(food.getByRole('heading')).toHaveText('Food, 650 kcal');
+  await expect(food.getByRole('button', { name: 'Edit Example Diner' })).toBeVisible();
 });
 
 test('sorting live activity into jobs', async ({ page, request }) => {

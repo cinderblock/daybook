@@ -5,7 +5,7 @@ import { type Db, schema } from './db/index.ts';
 import { Refused } from './refused.ts';
 import { MINUTE, atClock, clock24, workDateOf } from './time.ts';
 
-const { meal } = schema;
+const { day, meal } = schema;
 
 /** What was eaten. It stays in Daybook: hours are all that ever leaves. */
 
@@ -65,7 +65,15 @@ export function saveMeal(db: Db, workDate: string, form: z.infer<typeof MealForm
     return;
   }
   const mine = and(eq(meal.id, id), eq(meal.workDate, workDate), isNull(meal.deletedAt));
-  if (!db.update(meal).set(set).where(mine).returning().get()) throw new Refused('That was removed. Reload the day.');
+  if (
+    !db
+      .update(meal)
+      .set({ ...set, edited: true })
+      .where(mine)
+      .returning()
+      .get()
+  )
+    throw new Refused('That was removed. Reload the day.');
 }
 
 /** One that came with a key leaves its key behind, so the same receipt can't bring it back. */
@@ -103,7 +111,7 @@ export function usualMeals(db: Db, now: number): Usual[] {
 
 /** A meal from a receipt, sent along with the day. */
 export const MealIn = z.object({
-  /** The receipt's own identity, so it arrives once. */
+  /** The receipt's own identity: sending it again corrects the meal, and never adds another. */
   key: z.string().min(1).max(300),
   at: z.iso.datetime({ offset: true }).transform(s => new Date(s)),
   name: z.string().trim().min(1).max(300),
@@ -114,14 +122,40 @@ export const MealIn = z.object({
   calories: calories.nullable().default(null),
 });
 
-export function receiveMeals(tx: Db, workDate: string, meals: z.infer<typeof MealIn>[], timezone: string): void {
+export type MealIn = z.infer<typeof MealIn>;
+
+/** Take in meals, or correct ones sent before. Returns the keys left alone, because they were changed or removed here. */
+export function receiveMeals(tx: Db, workDate: string, meals: MealIn[], timezone: string): string[] {
+  const kept: string[] = [];
   for (const m of meals) {
     if (workDateOf(m.at.getTime(), timezone) !== workDate) {
       throw new RangeError(`"${m.name}" was at ${m.at.toISOString()}, which isn't in the work day ${workDate}`);
     }
-    tx.insert(meal)
+    const taken = tx
+      .insert(meal)
       .values({ id: crypto.randomUUID(), workDate, ...m })
-      .onConflictDoNothing({ target: meal.key })
-      .run();
+      .onConflictDoUpdate({
+        target: meal.key,
+        set: { workDate, ...m },
+        setWhere: and(eq(meal.edited, false), isNull(meal.deletedAt)),
+      })
+      .returning()
+      .get();
+    if (!taken) kept.push(m.key);
   }
+  return kept;
+}
+
+/** Meals sent alone, leaving the rest of the day as it is. */
+export const MealsIn = z.object({ meals: z.array(MealIn).min(1).max(50) });
+
+export function publishMeals(db: Db, workDate: string, meals: MealIn[], timezone: string): string[] {
+  return db.transaction(tx => {
+    // A day is only shown once it's here. Sending it later replaces the warning.
+    tx.insert(day)
+      .values({ workDate, receivedAt: new Date(), warnings: ['Only meals were sent for this day.'] })
+      .onConflictDoNothing()
+      .run();
+    return receiveMeals(tx as unknown as Db, workDate, meals, timezone);
+  });
 }
