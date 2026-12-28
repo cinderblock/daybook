@@ -137,17 +137,24 @@
 .views .saved {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 6px;
 }
+/* Set apart from the views under it: both have a "Work". Three across on a phone, so none is left on its own. */
 .views > [role='group'] {
-  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--mantine-color-default-hover);
 }
 .views > [hidden] {
   display: none;
 }
 .views .chip {
   min-height: 36px;
+  text-align: center;
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -455,6 +462,7 @@
 .field input,
 .field textarea {
   width: 100%;
+  resize: none;
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);

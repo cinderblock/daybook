@@ -813,7 +813,7 @@ test('showing only some of a day', async ({ page, request, context }) => {
   // A trainer sees food and workouts, on every day, and that's all the browser is given.
   await view.getByText('Trainer', { exact: true }).click();
   await expect(shown.getByText('Example Grill').first()).toBeVisible();
-  await expect(shown.getByText('1 workout, 640 kcal')).toBeVisible();
+  await expect(shown.getByText('640 kcal, 1 workout')).toBeVisible();
   await expect(shown.getByText('To-dos hidden')).toBeVisible();
   for (const date of [before, day]) {
     await expect(dayIn(page, date)).not.toContainText(/Widget|Office|Home|guitar|gap|Send|1\.5 h/);

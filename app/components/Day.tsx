@@ -141,8 +141,8 @@ function DayBody({ data, event, shared, heading }: { data: DayData; event: numbe
     hours && `${total} h`,
     gaps > 0 && `${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill`,
     notes > 0 && `${notes} ${notes === 1 ? 'note' : 'notes'} to sort`,
-    !hours && sessions,
     !hours && calories > 0 && `${calories.toLocaleString('en-US')} kcal`,
+    !hours && sessions,
   ].filter(Boolean);
   const lists = new Intl.ListFormat('en-US').format(
     [hours && 'hours', food && 'food', exercise && 'workouts'].filter(l => l !== false),

@@ -59,7 +59,7 @@ export function saveWorkout(db: Db, workDate: string, form: WorkoutForm, now: nu
   }
   const mine = and(eq(workout.id, id), eq(workout.workDate, workDate));
   if (!db.update(workout).set(set).where(mine).returning().get())
-    throw new Refused('That was removed. Reload the day.');
+    throw new Refused('This workout was removed. Reload the day.');
 }
 
 export function removeWorkout(db: Db, workDate: string, id: string): void {

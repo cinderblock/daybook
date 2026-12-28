@@ -17,13 +17,13 @@ the next earlier or later day with a gap.
 Each thing on a day has a label: Work, Food, Workouts, Sleep, Places, or Personal. The buttons at the bottom switch
 between views, and “Filter” shows or hides one label at a time.
 
-- **Everything**
+- **Everything**: all labels.
 - **Work**: all but food, workouts, and sleep.
 - **Trainer**: only food and workouts.
 
 What's hidden isn't sent to the browser. Calendar events, captures, and notes to sort could be about work or not, so they
-show only when Work and Personal both do. When a gap, a note, or hours to send are hidden, the day says so. Each browser
-remembers its own view, and opening a nudge goes back to Everything if the view could hide what it's about.
+appear only when both Work and Personal are shown. When a gap, a note, or hours to send are hidden, the day says so. Each browser
+remembers its own view, and opening a nudge goes back to Everything if the current view could hide it.
 
 ## How a day gets here
 
@@ -92,8 +92,8 @@ Daybook yet is added, with a warning that it only has meals. `calories` and `ite
 
 ## Workouts
 
-Add what you did and when under “Hours, food, and workouts”. What you do most is offered with its last times, to check and
-save. A workout shows on the timeline, and time at a workplace that it covers isn't a gap. Workouts aren't sent to
+Add what you did and when under “Hours, food, and workouts”. Your usual workouts are offered with their last times, to
+check and save. Workouts appear on the timeline, and the time they cover at a workplace isn't a gap. Workouts aren't sent to
 LibreHours or Claude.
 
 ## Calendars (optional)
