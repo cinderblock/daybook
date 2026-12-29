@@ -704,6 +704,19 @@ test('writing what just finished, to sort later', async ({ page, request }) => {
   expect((await request.put(address, { data, headers })).status()).toBe(200);
   await page.reload();
   await expect(page.getByText(/to sort/)).toHaveCount(0);
+
+  // One written somewhere else arrives with the day, and only once.
+  const note = { id: crypto.randomUUID(), at: new Date().toISOString(), text: 'Swapped the belt' };
+  const again = { data: { spans: [], lines: [], notes: [note] }, headers };
+  expect((await request.put(address, again)).status()).toBe(200);
+  await page.reload();
+  await page.getByRole('button', { name: /To sort: Swapped the belt/ }).click();
+  await page.getByRole('button', { name: 'Mark as sorted' }).click();
+  await expect(page.getByText(/to sort/)).toHaveCount(0);
+  expect((await request.put(address, again)).status()).toBe(200);
+  const after = await (await request.get(address, { headers })).json();
+  expect(after.unsorted).toEqual([]);
+  expect(after.sorted).toContain(note.id);
 });
 
 test('writing what just finished, with suggestions', async ({ page, request }) => {

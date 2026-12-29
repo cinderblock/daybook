@@ -46,14 +46,19 @@ They show when you tap the gap. Other people may be in them, so only you can ope
 they're deleted after four days. They're files in a folder named after the database with `-stills` added, so a backup of
 the database doesn't keep them. Leave that folder out of other backups.
 
-The token can also read what the computer needs before it sends a day: the notes still to sort (see Nudges), and the time
-already filled in. The token can read only those, the gaps, which
+The token can also read what the computer needs before it sends a day: the notes still to sort (see Nudges), the IDs of
+notes already sorted, and the time already filled in. The token can read only those, the gaps, which
 of its meals you changed or removed, and the time, name, and key of any meal that matched a new one.
 
-    GET /api/ingest/2026-01-13    {"unsorted": [{"id", "at", "text"}], "filled": [{"start", "end", "job", "hours", "note"}]}
+    GET /api/ingest/2026-01-13    {"unsorted": [{"id", "at", "text"}], "sorted": ["id"],
+                                   "filled": [{"start", "end", "job", "hours", "note"}]}
 
 In the `PUT`, turn each note into spans and lines, skip time that's already filled in, and list its `id` in `sorted` so it
 leaves the timeline.
+
+Notes written elsewhere can come with the day in `notes`, each with a UUID (`id`), a time (`at`), and `text`. They show on
+the timeline to be sorted like notes written in Daybook and hold off the nudge after 45 quiet minutes. Resending an `id` is
+ignored: it never changes or duplicates the note, and one that's sorted stays sorted.
 
 A day still under way can be sent every few minutes with `coveredTo`, the time up to which it's complete. Then Daybook
 can nudge.

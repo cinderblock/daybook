@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'bun:test';
 import { momentAt, quietNow } from './checkin.ts';
 import { Evidence, publishDay, readDay } from './days.ts';
 import { type Db, openDb } from './db/index.ts';
-import { dropJot, jotsOn, markSorted, readJot, saveJot } from './jots.ts';
+import { dropJot, jotsOn, markSorted, readJot, saveJot, sortedOn } from './jots.ts';
 
 const TZ = 'America/Los_Angeles';
 const DAY = '2026-01-13';
@@ -50,6 +50,26 @@ test('sending the day keeps it, until the sender says it is sorted', () => {
   publishDay(db, '2026-01-12', Evidence.parse({ spans: [], lines: [], sorted: [ID] }), TZ);
   expect(jotsOn(db, DAY)).toHaveLength(1);
   publishDay(db, DAY, Evidence.parse({ spans: [], lines: [], sorted: [ID] }), TZ);
+  expect(jotsOn(db, DAY)).toEqual([]);
+});
+
+test('a note sent with the day arrives once, and stays sorted', () => {
+  const send = (sorted: string[] = [], written = iso('16:00')) =>
+    publishDay(db, DAY, Evidence.parse({ spans: [], lines: [], notes: [{ id: ID, at: written, text }], sorted }), TZ);
+  send();
+  send();
+  expect(jotsOn(db, DAY)).toEqual([{ id: ID, at: at('16:00'), text }]);
+  expect(sortedOn(db, DAY)).toEqual([]);
+  send([ID]);
+  send();
+  expect(jotsOn(db, DAY)).toEqual([]);
+  expect(sortedOn(db, DAY)).toEqual([ID]);
+  expect(() => send([], '2026-01-14T06:30:00-08:00')).toThrow("isn't in the work day");
+});
+
+test('a note can arrive and be sorted together', () => {
+  const notes = [{ id: ID, at: iso('16:00'), text }];
+  publishDay(db, DAY, Evidence.parse({ spans: [], lines: [], notes, sorted: [ID] }), TZ);
   expect(jotsOn(db, DAY)).toEqual([]);
 });
 

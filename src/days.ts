@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { eventsOn } from './calendars.ts';
 import { capturesOn } from './captures.ts';
 import { type Db, schema } from './db/index.ts';
-import { jotsOn, markSorted } from './jots.ts';
+import { NoteIn, jotsOn, markSorted, receiveNotes } from './jots.ts';
 import { MealIn, type MealsAnswer, receiveMeals } from './meals.ts';
 import { withJobs } from './sorting.ts';
 import { workDateOf } from './time.ts';
@@ -48,6 +48,8 @@ export const Evidence = z.object({
     .refine(l => new Set(l.map(x => x.job)).size === l.length, 'one line per job'),
   /** From receipts. Sending one again corrects it, unless it was changed or removed here. Duplicates aren't added. */
   meals: z.array(MealIn).max(50).default([]),
+  /** Written somewhere else, still to be sorted. */
+  notes: z.array(NoteIn).max(100).default([]),
   /** Ids of notes that were unsorted, and that `spans` and `lines` now account for. */
   sorted: z.array(z.uuid()).max(100).default([]),
   warnings: z.array(z.string().max(500)).max(50).default([]),
@@ -76,6 +78,7 @@ export function publishDay(db: Db, workDate: string, evidence: Evidence, timezon
         .run();
     }
     const mealsAnswer = receiveMeals(tx as unknown as Db, workDate, evidence.meals, timezone);
+    receiveNotes(tx as unknown as Db, workDate, evidence.notes, timezone);
     markSorted(tx as unknown as Db, workDate, evidence.sorted, Date.now());
     const untouched = and(eq(line.workDate, workDate), isNull(line.sentAt), eq(line.edited, false));
     const wanted = new Map(evidence.lines.map(l => [l.job, l]));
