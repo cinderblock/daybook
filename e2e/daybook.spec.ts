@@ -485,9 +485,30 @@ test('sleep, between one day and the next', async ({ page, request }) => {
   await page.screenshot({ path: 'test-results/sleep-wide-dark.png' });
 
   await night.getByRole('button', { name: /Slept/ }).click();
-  await expect(sheet.getByText('7-day average: 7 h 30 min (1 night saved)')).toBeVisible();
+  await expect(sheet.getByText('7-day average: 7 h 30 min (1 night)')).toBeVisible();
   await sheet.getByRole('button', { name: 'Remove' }).click();
   await expect(night.getByRole('button', { name: /Asleep\?/ })).toBeVisible();
+
+  // Measured, instead of guessed.
+  const measured = { start: `${monday}T23:00:00-08:00`, end: `${tuesday}T06:30:00-08:00`, detail: 'Woke up twice' };
+  const url = `/api/ingest/${tuesday}/night`;
+  expect((await request.put(url, { data: measured })).status()).toBe(401);
+  expect((await request.put(url, { data: { ...measured, end: measured.start }, headers })).status()).toBe(400);
+  expect((await request.put(url, { data: measured, headers })).status()).toBe(200);
+  await page.reload();
+  await expect(night.getByRole('button', { name: /11:00 PM–6:30 AM Slept 7 h 30 min.*Woke up twice/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/sleep-measured.png' });
+  await night.getByRole('button', { name: /Slept/ }).click();
+  await expect(sheet.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+  await sheet.getByRole('spinbutton', { name: /hour.*Woke up/ }).fill('5');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(night.getByRole('button', { name: /11:00 PM–5:30 AM Slept/ })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await night.getByRole('button', { name: /Slept/ }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/sleep-measured-sheet.png' });
+  await sheet.getByRole('button', { name: 'Use measured times' }).click();
+  await expect(night.getByRole('button', { name: /11:00 PM–6:30 AM Slept/ })).toBeVisible();
 });
 
 test('scrolling through days', async ({ page, request, context }) => {

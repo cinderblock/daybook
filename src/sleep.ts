@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, isNull, lt, lte } from 'drizzle-orm';
+import { type SQL, and, eq, gt, gte, isNull, lt, lte } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { type DayView, readDay } from './days.ts';
@@ -8,7 +8,7 @@ import { MINUTE, addDays, atClock, clock24, isClock } from './time.ts';
 import { MIN_GAP } from './timeline.ts';
 import { LABELS, type Label, showDay } from './views.ts';
 
-const { answer, capture, meal, sleep, span, workout } = schema;
+const { answer, capture, meal, measuredNight, sleep, span, workout } = schema;
 
 /** One night per day: the one it began with. It stays in Daybook: hours are all that ever leaves. */
 
@@ -26,9 +26,13 @@ export interface Stretch {
 }
 
 export interface Night {
-  /** What was said. */
+  /** What was saved by hand, or else what was measured. */
   sleep: Stretch | null;
-  /** With nothing said: the quiet stretch it probably was. */
+  /** `sleep` was saved by hand. */
+  saved: boolean;
+  /** Something measured this night, even if other times were saved. */
+  measured: { detail: string | null } | null;
+  /** With neither: the quiet stretch it probably was. */
   guess: Stretch | null;
   /** From the end of the last day's timeline to the start of this one's, which isn't to scale. */
   parts: (Stretch & { kind: 'skipped' | 'sleep' })[];
@@ -64,6 +68,18 @@ export function guessSleep(awake: Stretch[], night: Stretch): Stretch | null {
 }
 
 const timed = (s: { startAt: Date; endAt: Date }): Stretch => ({ start: s.startAt.getTime(), end: s.endAt.getTime() });
+
+/** Every night known, each once: as saved by hand, or else as measured. */
+function knownNights(db: Db, among: (table: typeof sleep | typeof measuredNight) => SQL | undefined): Stretch[] {
+  const saved = db.select().from(sleep).where(among(sleep)).all();
+  const measured = db
+    .select({ startAt: measuredNight.startAt, endAt: measuredNight.endAt })
+    .from(measuredNight)
+    .leftJoin(sleep, eq(sleep.workDate, measuredNight.workDate))
+    .where(and(isNull(sleep.workDate), among(measuredNight)))
+    .all();
+  return [...saved, ...measured].map(timed);
+}
 
 /** Everything in the day before and this one that someone was awake for. Being somewhere isn't enough, except work. */
 function awakeAround(db: Db, workDate: string, now: number, timezone: string): Stretch[] {
@@ -113,7 +129,9 @@ export function readNight(
 ): Night {
   const { workDate, previous, timeline } = day;
   const row = db.select().from(sleep).where(eq(sleep.workDate, workDate)).get();
-  const said = row ? timed(row) : null;
+  const measured = db.select().from(measuredNight).where(eq(measuredNight.workDate, workDate)).get();
+  const known = row ?? measured;
+  const said = known ? timed(known) : null;
   const night = { start: onDate(workDate, '00:00', timezone), end: onDate(workDate, '10:00', timezone) };
   const guess = said ? null : guessSleep(awakeAround(db, workDate, now, timezone), night);
   const shown = said ?? guess;
@@ -126,7 +144,15 @@ export function readNight(
   };
   if (!shownLabels.includes('sleep')) {
     skip(before, timeline?.start);
-    return { sleep: null, guess: null, parts, times: { start: '', end: '' }, recent: null };
+    return {
+      sleep: null,
+      saved: false,
+      measured: null,
+      guess: null,
+      parts,
+      times: { start: '', end: '' },
+      recent: null,
+    };
   }
   if (shown) {
     skip(before, shown.start);
@@ -134,14 +160,11 @@ export function readNight(
     skip(Math.max(before ?? shown.end, shown.end), timeline?.start);
   } else skip(before, timeline?.start);
 
-  const week = db
-    .select()
-    .from(sleep)
-    .where(and(gt(sleep.workDate, addDays(workDate, -RECENT)), lte(sleep.workDate, workDate)))
-    .all()
-    .map(timed);
+  const week = knownNights(db, t => and(gt(t.workDate, addDays(workDate, -RECENT)), lte(t.workDate, workDate)));
   return {
     sleep: said,
+    saved: !!row,
+    measured: measured ? { detail: measured.detail } : null,
     guess,
     parts,
     times: { start: shown ? clock24(shown.start, timezone) : '', end: shown ? clock24(shown.end, timezone) : '' },
@@ -154,13 +177,10 @@ export function readNight(
 
 /** Sleep in a stretch of time, whichever day it counts toward. */
 export const sleepBetween = (db: Db, { start, end }: Stretch): Stretch[] =>
-  db
-    .select()
-    .from(sleep)
-    .where(and(lt(sleep.startAt, new Date(end)), gt(sleep.endAt, new Date(start))))
-    .all()
-    .map(timed)
-    .map(s => ({ start: Math.max(start, s.start), end: Math.min(end, s.end) }));
+  knownNights(db, t => and(lt(t.startAt, new Date(end)), gt(t.endAt, new Date(start)))).map(s => ({
+    start: Math.max(start, s.start),
+    end: Math.min(end, s.end),
+  }));
 
 const clock = z.string().refine(isClock, 'Set both times.');
 export const SleepForm = z.object({ start: clock, end: clock });
@@ -185,6 +205,39 @@ export function saveSleep(
     .run();
 }
 
+const instant = z.iso.datetime({ offset: true }).transform(s => new Date(s));
+/** A night as something measured it. Sending it again corrects it. */
+export const NightIn = z.object({
+  start: instant,
+  end: instant,
+  detail: z.string().trim().min(1).max(100).nullable().default(null),
+});
+
+/** Take in a measured night. One saved by hand stays as it is. */
+export function receiveNight(
+  db: Db,
+  workDate: string,
+  { start, end, detail }: z.infer<typeof NightIn>,
+  now: number,
+  timezone: string,
+): void {
+  if (end <= start) throw new RangeError('The night ends before it starts.');
+  if (end.getTime() - start.getTime() > LONGEST) throw new RangeError('The night is over 16 hours.');
+  if (end.getTime() > now) throw new RangeError('The night ends in the future.');
+  if (
+    end.getTime() < onDate(workDate, '00:00', timezone) ||
+    end.getTime() >= onDate(addDays(workDate, 1), '00:00', timezone)
+  ) {
+    throw new RangeError(`The night ends ${end.toISOString()}, which isn't on ${workDate}.`);
+  }
+  const set = { startAt: start, endAt: end, detail };
+  db.insert(measuredNight)
+    .values({ workDate, ...set })
+    .onConflictDoUpdate({ target: measuredNight.workDate, set })
+    .run();
+}
+
+/** Forget what was saved by hand. A measured night shows again. */
 export function removeSleep(db: Db, workDate: string): void {
   db.delete(sleep).where(eq(sleep.workDate, workDate)).run();
 }

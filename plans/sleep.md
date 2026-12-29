@@ -21,6 +21,16 @@
 - [x] Push and deploy
 - [x] Copy review of the new words
 
+## Measured nights
+
+- The owner wants measured nights to count toward the average without being confirmed, and one short line of detail under the times.
+- A sender puts a night at `PUT /api/ingest/DATE/night`, on its own, because it's ready at another time than the day. It can arrive before the day does.
+- Kept apart from saved nights, so times saved by hand win, and removing them brings the measurement back.
+- `detail` is the sender's words. Daybook doesn't know what measured the night.
+- [x] App, tests, README, and copy review
+- [ ] Deployed
+- [ ] The first measured night arrives
+
 ## Later, only if asked
 
 - Sleep from Apple Health, sent by an iPhone Shortcut. It needs something that records sleep, such as an Apple Watch.

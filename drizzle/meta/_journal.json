@@ -78,6 +78,13 @@
       "when": 1798500446415,
       "tag": "0010_awesome_mordo",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798569894575,
+      "tag": "0011_glossy_hellcat",
+      "breakpoints": true
     }
   ]
 }

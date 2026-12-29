@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test';
 
 import { Evidence, publishDay, readDay } from './days.ts';
 import { type Db, openDb } from './db/index.ts';
-import { readNight, removeSleep, saveSleep, sleepBetween } from './sleep.ts';
+import { NightIn, readNight, receiveNight, removeSleep, saveSleep, sleepBetween } from './sleep.ts';
 import { formatDuration, formatRange } from './time.ts';
 
 const TZ = 'America/Los_Angeles';
@@ -87,6 +87,43 @@ test('saving, averaging, and removing a night', () => {
   // Fourteen quiet hours are more than a night.
   expect(night().guess).toBeNull();
   expect(parts()).toEqual(['skipped 8:06 PM–9:54 AM']);
+});
+
+const measure = (day: string, start: string, end: string, detail?: string) =>
+  receiveNight(db, day, NightIn.parse({ start: `${start}:00-08:00`, end: `${end}:00-08:00`, detail }), LATER, TZ);
+
+test('a measured night replaces the guess and counts, until other times are saved', () => {
+  // It can arrive before the day does.
+  measure(WED, `${TUE}T23:50`, `${WED}T07:00`);
+  publish(TUE, ['activity', `${TUE}T09:00`, `${TUE}T22:00`]);
+  publish(WED, ['activity', `${WED}T09:00`, `${WED}T11:00`]);
+  measure(WED, `${TUE}T23:40`, `${WED}T07:10`, 'restless');
+  expect(night()).toMatchObject({ saved: false, measured: { detail: 'restless' }, guess: null });
+  expect(shown(night().sleep)).toBe('11:40 PM–7:10 AM');
+  expect(night().times).toEqual({ start: '23:40', end: '07:10' });
+  expect(night().recent).toEqual({ nights: 1, average: 7.5 * 3_600_000 });
+
+  saveSleep(db, WED, { start: '00:00', end: '07:00' }, LATER, TZ);
+  measure(WED, `${TUE}T23:30`, `${WED}T07:30`);
+  expect(shown(night().sleep)).toBe('12:00–7:00 AM');
+  expect(night()).toMatchObject({ saved: true, measured: { detail: null } });
+  expect(night().recent).toEqual({ nights: 1, average: 7 * 3_600_000 });
+  const around = { start: Date.parse(`${TUE}T12:00:00-08:00`), end: Date.parse(`${WED}T12:00:00-08:00`) };
+  expect(sleepBetween(db, around).map(shown)).toEqual(['12:00–7:00 AM']);
+
+  removeSleep(db, WED);
+  expect(shown(night().sleep)).toBe('11:30 PM–7:30 AM');
+  expect(sleepBetween(db, around).map(shown)).toEqual(['11:30 PM–7:30 AM']);
+});
+
+test('a measured night belongs to the date it ends on', () => {
+  expect(() => measure(TUE, `${TUE}T23:00`, `${WED}T07:00`)).toThrow("isn't on 2026-01-13");
+  expect(() => measure(WED, `${WED}T07:00`, `${WED}T01:00`)).toThrow('before it starts');
+  expect(() => measure(WED, `${TUE}T07:00`, `${WED}T07:00`)).toThrow('over 16 hours');
+  expect(() => measure('2026-02-02', '2026-02-02T01:00', '2026-02-02T07:00')).toThrow('in the future');
+  // Before 6 AM and after noon are still that date.
+  measure(WED, `${TUE}T20:00`, `${WED}T00:30`);
+  measure(WED, `${WED}T05:00`, `${WED}T13:00`);
 });
 
 test('times that make no sense are refused', () => {

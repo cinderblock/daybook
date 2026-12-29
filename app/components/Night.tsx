@@ -24,7 +24,7 @@ export function Night({
   timezone: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { sleep, parts } = night;
+  const { sleep, measured, parts } = night;
   return (
     <>
       <ol className="night" aria-label="Night before">
@@ -48,6 +48,7 @@ export function Night({
                 {sleep ? (
                   <>
                     <b>Slept {length}</b> <u>Change</u>
+                    {measured?.detail && <small>{measured.detail}</small>}
                   </>
                 ) : (
                   <>
@@ -82,7 +83,7 @@ export function Night({
 }
 
 function SleepForm({ workDate, night, onClose }: { workDate: string; night: Data; onClose: () => void }) {
-  const { sleep, guess, recent } = night;
+  const { saved, measured, guess, recent } = night;
   const [start, setStart] = useState(night.times.start);
   const [end, setEnd] = useState(night.times.end);
   const save = useFetcher<Result>();
@@ -94,6 +95,7 @@ function SleepForm({ workDate, night, onClose }: { workDate: string; night: Data
   const busy = save.state !== 'idle';
   return (
     <Stack>
+      {measured && !saved && <Text size="sm">Measured automatically. Adjust if needed.</Text>}
       {guess && <Text size="sm">Guessed from the overnight quiet stretch. Adjust if needed.</Text>}
       <Group>
         <ClockField label="Fell asleep" value={start} onChange={setStart} />
@@ -101,8 +103,7 @@ function SleepForm({ workDate, night, onClose }: { workDate: string; night: Data
       </Group>
       {recent && (
         <Text size="sm" c="dimmed">
-          7-day average: {formatDuration(recent.average)} ({recent.nights} {recent.nights === 1 ? 'night' : 'nights'}{' '}
-          saved)
+          7-day average: {formatDuration(recent.average)} ({recent.nights} {recent.nights === 1 ? 'night' : 'nights'})
         </Text>
       )}
       {save.data?.error && (
@@ -114,9 +115,14 @@ function SleepForm({ workDate, night, onClose }: { workDate: string; night: Data
         <Button loading={busy} disabled={!start || !end} onClick={() => submit({ intent: 'save', start, end })}>
           Save
         </Button>
-        {sleep && (
-          <Button variant="subtle" color="red" disabled={busy} onClick={() => submit({ intent: 'remove' })}>
-            Remove
+        {saved && (
+          <Button
+            variant="subtle"
+            color={measured ? undefined : 'red'}
+            disabled={busy}
+            onClick={() => submit({ intent: 'remove' })}
+          >
+            {measured ? 'Use measured times' : 'Remove'}
           </Button>
         )}
       </Group>

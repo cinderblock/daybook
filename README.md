@@ -84,6 +84,14 @@ Each day starts with the night before it. When something was recorded on both si
 quiet stretch overnight. Tap the guess to confirm or adjust the times, then save. Unsaved guesses stay faint and don't
 count toward the 7-day average. Sleep isn't sent to LibreHours or Claude.
 
+If something measures your sleep, send each night to the day you woke up, with the same token as for days:
+
+    PUT /api/ingest/2026-01-13/night
+    {"start": "2026-01-12T23:00:00-08:00", "end": "2026-01-13T06:30:00-08:00", "detail": "Woke up twice"}
+
+`detail` is an optional short line shown under the times. A measured night replaces the guess and counts toward the 7-day
+average automatically. Sending a night again updates the measurement, but times you saved yourself always win.
+
 ## Food
 
 Each day keeps what you ate, with calories, under “Hours, food, and workouts”. What you eat most is one tap. A publisher can send

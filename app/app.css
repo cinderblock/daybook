@@ -416,6 +416,10 @@
   position: absolute;
   inset-inline: 0;
 }
+.night small {
+  display: block;
+  opacity: 0.8;
+}
 .night time {
   margin-right: 4px;
   font-variant-numeric: tabular-nums;

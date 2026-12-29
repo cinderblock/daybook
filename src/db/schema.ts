@@ -225,6 +225,15 @@ export const sleep = sqliteTable('sleep', {
   endAt: at('end_at').notNull(),
 });
 
+/** The same night as something measured it. One saved by hand is used instead. */
+export const measuredNight = sqliteTable('measured_night', {
+  workDate: text('work_date').primaryKey(),
+  startAt: at('start_at').notNull(),
+  endAt: at('end_at').notNull(),
+  /** What else was measured, in the sender's words. */
+  detail: text('detail'),
+});
+
 // ---- Calendars ----
 
 /** A calendar account Daybook may read. */

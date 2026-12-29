@@ -24,6 +24,7 @@ export default [
   route('api/auth/*', 'routes/api.auth.ts'),
   route('api/ingest/:date', 'routes/api.ingest.ts'),
   route('api/ingest/:date/meals', 'routes/api.ingest.meals.ts'),
+  route('api/ingest/:date/night', 'routes/api.ingest.night.ts'),
   route('api/ingest/:date/stills/:at', 'routes/api.ingest.still.ts'),
   route('health', 'routes/health.ts'),
   route('manifest.webmanifest', 'routes/manifest.ts'),
