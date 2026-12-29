@@ -28,8 +28,8 @@
 - Kept apart from saved nights, so times saved by hand win, and removing them brings the measurement back.
 - `detail` is the sender's words. Daybook doesn't know what measured the night.
 - [x] App, tests, README, and copy review
-- [ ] Deployed
-- [ ] The first measured night arrives
+- [x] Deployed
+- [x] The first measured night arrives
 
 ## Later, only if asked
 
