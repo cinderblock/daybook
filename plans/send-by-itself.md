@@ -19,6 +19,6 @@
 ## Steps
 
 - [x] Sending, corrections, tests, and README
-- [ ] Copy review
+- [x] Copy review
 - [ ] Push and deploy
 - [ ] The sender uses it for a real day

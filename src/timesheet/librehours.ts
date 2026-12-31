@@ -158,8 +158,9 @@ function whyKeep(
   if (has(line)) return null;
   const hours = hoursOf(entry);
   if (entry.status !== 'draft') return `LibreHours has ${hours} h, already submitted. Change it there.`;
-  if (!has(sent)) return `This line was changed in LibreHours, which has ${hours} h. Change it there.`;
-  if (line.hours === 0) return `LibreHours still has ${hours} h. Remove it there.`;
+  if (!has(sent)) return `This line was edited in LibreHours, which has ${hours} h. Change it there.`;
+  if (line.hours === 0)
+    return `Daybook can't remove a line from LibreHours, which still has ${hours} h. Remove it there.`;
   return undefined;
 }
 

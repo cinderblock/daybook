@@ -136,8 +136,8 @@ test('after a send, a gap on another job adds a line', async () => {
 });
 
 test.each([
-  ['changed there', () => (fake.entries[0]!.durationSeconds = 7200), 'changed in LibreHours, which has 2 h'],
-  ['given another note there', () => (fake.entries[0]!.note = 'Theirs'), 'changed in LibreHours'],
+  ['changed there', () => (fake.entries[0]!.durationSeconds = 7200), 'edited in LibreHours, which has 2 h'],
+  ['given another note there', () => (fake.entries[0]!.note = 'Theirs'), 'edited in LibreHours'],
   ['submitted', () => (fake.entries[0]!.status = 'submitted'), 'already submitted'],
   ['removed there', () => fake.entries.pop(), 'removed in LibreHours'],
 ])('a draft that was %s is left alone', async (_, change, problem) => {

@@ -65,16 +65,16 @@ can nudge.
 
 ## Sending hours to LibreHours
 
-Tap Send, or let the computer do it once a day is finished:
+Daybook sends a day's hours to LibreHours as drafts. Tap Send, or let the computer do it when the day is finished:
 
-    POST /api/ingest/2026-01-13/send    {"url", "lines": [{"job", "hours", "note", "was", "problem"}]}
+    POST /api/ingest/2026-01-13/send  ->  {"url", "lines": [{"job", "hours", "note", "was", "problem"}]}
 
-The answer lists what was added or changed. `was` is the hours sent before, or null for a new line. `problem` says why a
-line was left out.
+The answer lists each line that was added, changed, or skipped. `was` is the hours sent before, or `null` for a new line.
+`problem` says why a line wasn't sent.
 
-After that, anything you fill in or edit on that day goes to LibreHours by itself, and so does what the computer sends
-with another `POST`. Daybook corrects only its own drafts. If you changed, submitted, or removed a line in LibreHours, it
-leaves that line alone and says so on the day.
+After that, anything you fill in or edit on that day goes to LibreHours by itself. The computer sends its own later
+changes with another `/send`. Daybook corrects only its own drafts. If you changed, submitted, or removed a line in
+LibreHours, Daybook leaves it alone and says so on the day.
 
 ## Nudges
 
