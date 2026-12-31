@@ -172,7 +172,11 @@ test('finished days still to send are asked about once a day, until they are sen
   const publish = (date: string, coveredTo: string | null = null) =>
     publishDay(db, date, Evidence.parse({ spans: [], lines, coveredTo }), TZ);
   const markSent = (date: string) =>
-    db.update(schema.line).set({ sentAt: new Date() }).where(eq(schema.line.workDate, date)).run();
+    db
+      .update(schema.line)
+      .set({ sentAt: new Date(), sentHours: 2, sentNote: '' })
+      .where(eq(schema.line.workDate, date))
+      .run();
   const later = (days: number) => runNudges(db, send, at('10:00') + days * 24 * 3_600_000, TZ);
   publish('2026-01-10');
   publish('2026-01-11');

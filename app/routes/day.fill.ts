@@ -2,10 +2,12 @@ import { z } from 'zod';
 
 import { requireOwner } from '../../src/auth.server.ts';
 import { config } from '../../src/config.server.ts';
+import { sendChanges } from '../../src/days.ts';
 import { db } from '../../src/db.server.ts';
 import { addBlock } from '../../src/fill.ts';
 import { Refused } from '../../src/refused.ts';
 import { isWorkDate } from '../../src/time.ts';
+import { timesheet } from '../../src/timesheet.server.ts';
 import { type FillResult, suggest } from '../suggest.server.ts';
 import type { Route } from './+types/day.fill';
 
@@ -30,6 +32,7 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Fil
   try {
     if (form.intent === 'add') {
       addBlock(db, date, Block.parse(form), now, config.timezone);
+      await sendChanges(db, timesheet, date);
       return { error: null };
     }
     return await suggest(date, Words.parse(form.words), now);

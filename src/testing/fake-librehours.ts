@@ -3,12 +3,21 @@ interface Op {
   type: string;
   payload: Record<string, unknown>;
 }
+interface Entry {
+  id: string;
+  jobId: string;
+  durationSeconds: number;
+  note: string;
+  status: string;
+  /** Null: on every day. */
+  workDate: string | null;
+}
 
 /** A stand-in for LibreHours' agent API, over real HTTP, for tests. */
 export class FakeLibreHours {
   readonly token = 'lh_test';
   readonly ops: Op[] = [];
-  readonly entries: { id: string; jobId: string; durationSeconds: number }[] = [];
+  readonly entries: Entry[] = [];
   readonly notes: { id: string; jobId: string; text: string; rolledIntoEntryId: null; settled: null }[] = [];
   refuse: string | null = null;
   private readonly server;
@@ -29,10 +38,11 @@ export class FakeLibreHours {
     if (request.headers.get('authorization') !== `Bearer ${this.token}`) return new Response(null, { status: 401 });
     const path = new URL(request.url).pathname;
     if (path.startsWith('/api/agent/day/')) {
+      const workDate = path.split('/').at(-1)!;
       const job = (id: string, fullName: string, bookable = true) => ({ id, fullName, bookable });
       return Response.json({
-        workDate: path.split('/').at(-1),
-        entries: this.entries,
+        workDate,
+        entries: this.entries.filter(e => (e.workDate ?? workDate) === workDate),
         notes: this.notes,
         aliases: {},
         jobs: [
@@ -46,12 +56,35 @@ export class FakeLibreHours {
     }
     if (path === '/api/agent/ops') {
       const { ops } = (await request.json()) as { ops: Op[] };
-      if (!this.refuse) this.ops.push(...ops);
+      if (!this.refuse) for (const op of ops) this.take(op);
       return Response.json({
         results: ops.map(o => ({ opId: o.opId, ok: !this.refuse, error: this.refuse ?? undefined })),
       });
     }
     return new Response(null, { status: 404 });
+  }
+
+  private take(op: Op): void {
+    this.ops.push(op);
+    const p = op.payload as Partial<Entry> & { entryId: string; lines?: (Entry & { entryId: string })[] };
+    const add = (e: Partial<Entry> & { entryId: string }) =>
+      this.entries.push({
+        id: e.entryId,
+        jobId: e.jobId!,
+        durationSeconds: e.durationSeconds!,
+        note: e.note!,
+        status: 'draft',
+        workDate: p.workDate!,
+      });
+    if (op.type === 'entry.create') add(p);
+    if (op.type === 'rollup.commit') p.lines!.forEach(add);
+    if (op.type === 'entry.update') {
+      const { durationSeconds, note } = p;
+      Object.assign(
+        this.entries.find(e => e.id === p.entryId)!,
+        { durationSeconds, note },
+      );
+    }
   }
 }
 

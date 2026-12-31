@@ -123,7 +123,10 @@ export const line = sqliteTable(
     /** Changed by hand: new evidence no longer replaces it. */
     edited: flag('edited').notNull().default(false),
     sentAt: at('sent_at'),
-    /** Why the last send left this line out. */
+    /** What was last sent. A line that differs from this has a change to send. */
+    sentHours: real('sent_hours'),
+    sentNote: text('sent_note'),
+    /** Why the last send left out this line, or a change to it. */
     problem: text('problem'),
   },
   t => [uniqueIndex('line_day_job').on(t.workDate, t.job)],

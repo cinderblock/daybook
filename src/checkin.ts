@@ -1,7 +1,7 @@
 import { type SQL, and, desc, eq, gt, isNotNull, lt, lte } from 'drizzle-orm';
 
 import { eventsOn } from './calendars.ts';
-import { answerGap, clearAnswer, isSent } from './days.ts';
+import { answerGap, clearAnswer } from './days.ts';
 import { type Db, schema } from './db/index.ts';
 import { jotsOn } from './jots.ts';
 import { type Moment, quietSince } from './nudge.ts';
@@ -81,7 +81,6 @@ export const endPlan = (db: Db, now: number): void => endAnswer(db, runningAt(no
 function endAnswer(db: Db, which: SQL | undefined, at: number): void {
   const old = db.select().from(answer).where(which).get();
   if (!old) return;
-  if (isSent(db, old.workDate, old.job)) throw new Refused('That job is already in LibreHours for this day.');
   const length = at - old.startAt.getTime();
   if (length < MINUTE) return clearAnswer(db, old.workDate, old.startAt.getTime());
   db.update(answer)

@@ -105,6 +105,15 @@ test('from a setup link to hours in LibreHours', async ({ page, request }) => {
   await expect(page.getByRole('link', { name: 'In LibreHours', exact: true })).toHaveCount(2);
   await page.screenshot({ path: 'test-results/sent.png', fullPage: true });
 
+  // From then on, a change goes there by itself.
+  await page.getByRole('button', { name: `Edit ${WIDGET}` }).click();
+  await sheet.getByRole('button', { name: /Increase/ }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText('2.75 h', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'In LibreHours', exact: true })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Send/ })).toHaveCount(0);
+
   // Sign out by forgetting the cookie; the passkey signs back in, and the link is spent.
   await page.context().clearCookies();
   await page.goto('/signin');
@@ -117,6 +126,41 @@ test('from a setup link to hours in LibreHours', async ({ page, request }) => {
   await page.goto(link);
   await page.getByRole('button', { name: 'Create passkey' }).click();
   await expect(page.getByRole('alert')).toContainText('used or has expired');
+});
+
+test('the computer sends a finished day, and what is filled in after goes too', async ({ page, request }) => {
+  const date = '2026-01-07';
+  const headers = { Authorization: `Bearer ${cli('ingest-token', ['e2e-send'])}` };
+  const url = `/api/ingest/${date}`;
+  const day = JSON.parse(JSON.stringify(evidence).replaceAll(DAY, date));
+  expect((await request.post(`${url}/send`, { headers })).status()).toBe(404);
+  await request.put(url, { data: { ...day, coveredTo: day.spans[0].end }, headers });
+  expect((await request.post(`${url}/send`, { headers })).status()).toBe(409);
+  await request.put(url, { data: day, headers });
+  expect((await request.post(`${url}/send`)).status()).toBe(401);
+  const sent = await request.post(`${url}/send`, { headers });
+  const line = { job: WIDGET, hours: 1.5, note: 'Assembly', was: null, problem: null };
+  expect(await sent.json()).toMatchObject({ lines: [line] });
+  expect(await (await request.post(`${url}/send`, { headers })).json()).toMatchObject({ lines: [] });
+
+  await signIn(page);
+  await page.goto(`/day/${date}`);
+  const shown = dayIn(page, date);
+  await expect(shown.getByRole('button', { name: /^Send/ })).toHaveCount(0);
+  await shown.getByRole('button', { name: /9:00–10:00 AM Gap, 60 min/ }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Find another job').fill('widget');
+  await sheet.getByText('Widget').first().click();
+  await sheet.getByRole('button', { name: 'Add 1 h' }).click();
+  await expect(shown.getByText('2.5 h, 1 gap to fill')).toBeVisible();
+  await expect(shown.getByRole('button', { name: /^Send/ })).toHaveCount(0);
+
+  // A correction from the computer reports what it was.
+  const lines = [{ job: WIDGET, hours: 2, note: 'Assembly' }];
+  await request.put(url, { data: { ...day, lines }, headers });
+  expect(await (await request.post(`${url}/send`, { headers })).json()).toMatchObject({
+    lines: [{ job: WIDGET, hours: 3, was: 2.5, problem: null }],
+  });
 });
 
 test('filling a day in from plain words', async ({ page, request }) => {

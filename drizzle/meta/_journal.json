@@ -85,6 +85,13 @@
       "when": 1798569894575,
       "tag": "0011_glossy_hellcat",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798755378682,
+      "tag": "0012_lowly_vision",
+      "breakpoints": true
     }
   ]
 }

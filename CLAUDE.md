@@ -5,7 +5,8 @@
 - Anything specific to one install is an environment variable (`src/config.server.ts`, `.env.example`). Deployment
   details live with the deployment, not here.
 - Never send test hours to the real LibreHours. Tests use `src/testing/fake-librehours.ts`.
-- Daybook only adds drafts. It never submits a day or changes a line that's already in LibreHours.
+- Daybook adds drafts, and corrects only drafts it added that are still just as it left them. It never submits a day, and never
+  changes any other line in LibreHours.
 - No location, food, or personal activity goes to LibreHours: only job, hours, and note.
 - `public/sw.js` must not cache pages, for the same reason.
 - Push to `master` without asking once every check in the README passes. A push is a release: it publishes an image that

@@ -32,18 +32,19 @@ export function LineList({
             {l.note && <Text size="sm">{l.note}</Text>}
             {l.problem && (
               <Text size="sm" c="red">
-                Not sent. {l.problem}
+                {l.added ? 'Change not sent.' : 'Not sent.'} {l.problem}
               </Text>
             )}
-            {l.sent ? (
-              <Anchor size="sm" href={timesheetUrl}>
-                In LibreHours
-              </Anchor>
-            ) : (
-              <Button variant="subtle" size="compact-sm" ml={-8} onClick={() => setEditing(l)}>
+            <Group gap="xs">
+              {l.sent && (
+                <Anchor size="sm" href={timesheetUrl}>
+                  In LibreHours
+                </Anchor>
+              )}
+              <Button variant="subtle" size="compact-sm" ml={l.sent ? 0 : -8} onClick={() => setEditing(l)}>
                 Edit<span className="sr-only"> {l.job}</span>
               </Button>
-            )}
+            </Group>
           </li>
         ))}
       </ul>

@@ -1,7 +1,18 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { type Db, openDb } from './db/index.ts';
-import { Evidence, answerGap, clearAnswer, editLine, nearestGap, publishDay, readDay, sendDay } from './days.ts';
+import {
+  Evidence,
+  answerGap,
+  clearAnswer,
+  editLine,
+  nearestGap,
+  publishDay,
+  readDay,
+  sendChanges,
+  sendDay,
+  unsentDays,
+} from './days.ts';
 import { createSecret, isLiveSecret, spendSecret } from './secrets.ts';
 import { FakeLibreHours } from './testing/fake-librehours.ts';
 import { formatRange, workDateOf } from './time.ts';
@@ -76,26 +87,96 @@ test('editing a line with answers keeps its total and note exact', () => {
   expect(() => editLine(db, DAY, { id: line(WIDGET)!.id, hours: 0.5, note: '' })).toThrow('answered 1 h');
 });
 
-test('sending adds drafts once, and a sent job is closed here', async () => {
+/** A line someone made in LibreHours. */
+const theirs = (id: string, durationSeconds: number, note = 'Typed there') =>
+  fake.entries.push({ id, jobId: 'job-widget', durationSeconds, note, status: 'draft', workDate: DAY });
+
+test('sending adds drafts once', async () => {
   answerGap(db, DAY, gap(WIDGET));
-  expect(await sendDay(db, sheet, DAY)).toEqual({ sent: 1, left: 0 });
+  expect(await sendDay(db, sheet, DAY)).toEqual([
+    { job: WIDGET, hours: 2.75, note: 'Assembly; Bench test', was: null, problem: null },
+  ]);
   expect(fake.ops).toMatchObject([
     { type: 'entry.create', payload: { workDate: DAY, durationSeconds: 9900, note: 'Assembly; Bench test' } },
   ]);
-  expect(sendDay(db, sheet, DAY)).rejects.toThrow('Nothing here');
-  expect(() => answerGap(db, DAY, gap(WIDGET))).toThrow('already in LibreHours');
+  expect(await sendDay(db, sheet, DAY)).toEqual([]);
+  expect(line(WIDGET)).toMatchObject({ added: true, sent: true });
 });
 
-test('a line already in LibreHours is never changed', async () => {
-  fake.entries.push({ id: 'theirs', jobId: 'job-widget', durationSeconds: 3600 });
-  expect(await sendDay(db, sheet, DAY)).toEqual({ sent: 0, left: 1 });
+test('changes before the first send wait for it', async () => {
+  answerGap(db, DAY, gap(WIDGET));
+  await sendChanges(db, sheet, DAY);
+  expect(fake.ops).toEqual([]);
+  expect(unsentDays(db, '2026-01-14')).toEqual([DAY]);
+});
+
+test('after a send, an answer, an edit, and new evidence correct the draft', async () => {
+  await sendDay(db, sheet, DAY);
+  answerGap(db, DAY, gap(WIDGET));
+  expect(line(WIDGET)).toMatchObject({ added: true, sent: false });
+  expect(unsentDays(db, '2026-01-14')).toEqual([DAY]);
+  await sendChanges(db, sheet, DAY);
+  expect(fake.entries).toMatchObject([{ durationSeconds: 9900, note: 'Assembly; Bench test' }]);
+  expect(unsentDays(db, '2026-01-14')).toEqual([]);
+
+  publishDay(db, DAY, evidence([{ job: WIDGET, hours: 2, note: 'More assembly' }]), TZ);
+  expect(await sendDay(db, sheet, DAY)).toMatchObject([{ hours: 3, was: 2.75, problem: null }]);
+
+  editLine(db, DAY, { id: line(WIDGET)!.id, hours: 1.5, note: 'Mine' });
+  await sendChanges(db, sheet, DAY);
+  expect(fake.entries).toMatchObject([{ durationSeconds: 5400, note: 'Mine' }]);
+  expect(new Set(fake.ops.map(o => o.opId)).size).toBe(4);
+});
+
+test('after a send, a gap on another job adds a line', async () => {
+  await sendDay(db, sheet, DAY);
+  answerGap(db, DAY, gap(ADMIN));
+  await sendChanges(db, sheet, DAY);
+  expect(fake.entries).toMatchObject([{ jobId: 'job-widget' }, { jobId: 'job-admin', durationSeconds: 3600 }]);
+});
+
+test.each([
+  ['changed there', () => (fake.entries[0]!.durationSeconds = 7200), 'changed in LibreHours, which has 2 h'],
+  ['given another note there', () => (fake.entries[0]!.note = 'Theirs'), 'changed in LibreHours'],
+  ['submitted', () => (fake.entries[0]!.status = 'submitted'), 'already submitted'],
+  ['removed there', () => fake.entries.pop(), 'removed in LibreHours'],
+])('a draft that was %s is left alone', async (_, change, problem) => {
+  await sendDay(db, sheet, DAY);
+  change();
+  answerGap(db, DAY, gap(WIDGET));
+  await sendChanges(db, sheet, DAY);
+  expect(fake.ops).toHaveLength(1);
+  expect(line(WIDGET)!.problem).toContain(problem);
+  // It can only be put right there, so there's no use asking about it every day.
+  expect(unsentDays(db, '2026-01-14')).toEqual([]);
+});
+
+test('a sent line with no hours left has to be removed there', async () => {
+  await sendDay(db, sheet, DAY);
+  editLine(db, DAY, { id: line(WIDGET)!.id, hours: 0, note: '' });
+  await sendChanges(db, sheet, DAY);
+  expect(line(WIDGET)!.problem).toContain('still has 1.75 h');
+  expect(fake.ops).toHaveLength(1);
+});
+
+test('a change made while LibreHours is down is kept, and can be sent later', async () => {
+  await sendDay(db, sheet, DAY);
+  answerGap(db, DAY, gap(WIDGET));
+  await sendChanges(db, new LibreHours(fake.url, 'wrong'), DAY);
+  expect(line(WIDGET)).toMatchObject({ hours: 2.75, sent: false, problem: null });
+  expect(await sendDay(db, sheet, DAY)).toMatchObject([{ was: 1.75, problem: null }]);
+});
+
+test('a line made in LibreHours is never changed', async () => {
+  theirs('theirs', 3600);
+  expect(await sendDay(db, sheet, DAY)).toMatchObject([{ was: null, problem: expect.any(String) }]);
   expect(fake.ops).toEqual([]);
   expect(line(WIDGET)!.problem).toContain('already has 1 h');
 });
 
 test('if the reply to a send is lost, sending again adds nothing', async () => {
-  fake.entries.push({ id: line(WIDGET)!.id, jobId: 'job-widget', durationSeconds: 6300 });
-  expect(await sendDay(db, sheet, DAY)).toEqual({ sent: 1, left: 0 });
+  theirs(line(WIDGET)!.id, 6300, 'Assembly');
+  expect(await sendDay(db, sheet, DAY)).toMatchObject([{ problem: null }]);
   expect(fake.ops).toEqual([]);
 });
 
@@ -118,7 +199,7 @@ test('an unknown job and a refusal are both reported on the line', async () => {
     TZ,
   );
   fake.refuse = 'Those hours are submitted.';
-  expect(await sendDay(db, sheet, DAY)).toEqual({ sent: 0, left: 2 });
+  expect((await sendDay(db, sheet, DAY)).filter(l => l.problem)).toHaveLength(2);
   expect(line('Nobody:Nothing')!.problem).toContain('no open job');
   expect(line(WIDGET)!.problem).toBe('Those hours are submitted.');
 });

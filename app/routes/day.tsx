@@ -7,7 +7,7 @@ import { calendars } from '../../src/calendars.server.ts';
 import { readAccounts } from '../../src/calendars.ts';
 import { captures } from '../../src/captures.server.ts';
 import { config } from '../../src/config.server.ts';
-import { AnswerForm, LineForm, answerGap, clearAnswer, editLine, sendDay } from '../../src/days.ts';
+import { AnswerForm, LineForm, answerGap, clearAnswer, editLine, sendChanges, sendDay } from '../../src/days.ts';
 import { db } from '../../src/db.server.ts';
 import { usualMeals } from '../../src/meals.ts';
 import { Refused } from '../../src/refused.ts';
@@ -71,11 +71,12 @@ export async function action({ request, params }: Route.ActionArgs): Promise<Res
         editLine(db, date, LineForm.parse(form));
         break;
       case 'send':
-        await sendDay(db, timesheet, date);
-        break;
+        if ((await sendDay(db, timesheet, date)).length === 0) throw new Refused('Nothing here is waiting to be sent.');
+        return { error: null };
       default:
         throw new Response('Unknown action', { status: 400 });
     }
+    await sendChanges(db, timesheet, date);
     return { error: null };
   } catch (error) {
     if (error instanceof Refused) return { error: error.message };

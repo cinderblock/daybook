@@ -31,8 +31,8 @@ A computer sends each day's evidence, already judged, with its own token:
 
     PUT /api/ingest/2026-01-13    Authorization: Bearer bfi_…
 
-`Evidence` in `src/days.ts` is the format. Sending a day again replaces its evidence and keeps answers, hand edits, and
-lines already sent. A day runs from 6 AM to 6 AM.
+`Evidence` in `src/days.ts` is the format. Sending a day again replaces its evidence and keeps answers and hand edits. A
+day runs from 6 AM to 6 AM.
 
 When work was also recorded during something you filled in, the timeline says so. A few prompts from a phone can look like
 an hour at the computer, so Daybook flags the overlap and leaves the hours to you. Under 10 minutes isn't flagged.
@@ -47,8 +47,8 @@ they're deleted after four days. They're files in a folder named after the datab
 the database doesn't keep them. Leave that folder out of other backups.
 
 The token can also read what the computer needs before it sends a day: the notes still to sort (see Nudges), the IDs of
-notes already sorted, and the time already filled in. The token can read only those, the gaps, which
-of its meals you changed or removed, and the time, name, and key of any meal that matched a new one.
+notes already sorted, and the time already filled in. The token can read only those, the gaps, the lines it sends to
+LibreHours, which of its meals you changed or removed, and the time, name, and key of any meal that matched a new one.
 
     GET /api/ingest/2026-01-13    {"unsorted": [{"id", "at", "text"}], "sorted": ["id"],
                                    "filled": [{"start", "end", "job", "hours", "note"}]}
@@ -62,6 +62,19 @@ ignored: it never changes or duplicates the note, and one that's sorted stays so
 
 A day still under way can be sent every few minutes with `coveredTo`, the time up to which it's complete. Then Daybook
 can nudge.
+
+## Sending hours to LibreHours
+
+Tap Send, or let the computer do it once a day is finished:
+
+    POST /api/ingest/2026-01-13/send    {"url", "lines": [{"job", "hours", "note", "was", "problem"}]}
+
+The answer lists what was added or changed. `was` is the hours sent before, or null for a new line. `problem` says why a
+line was left out.
+
+After that, anything you fill in or edit on that day goes to LibreHours by itself, and so does what the computer sends
+with another `POST`. Daybook corrects only its own drafts. If you changed, submitted, or removed a line in LibreHours, it
+leaves that line alone and says so on the day.
 
 ## Nudges
 

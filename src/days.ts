@@ -10,7 +10,7 @@ import { withJobs } from './sorting.ts';
 import { workDateOf } from './time.ts';
 import { Refused } from './refused.ts';
 import { type Timeline, type WorkoutIn, buildTimeline } from './timeline.ts';
-import type { Timesheet } from './timesheet/types.ts';
+import { type Timesheet, TimesheetError } from './timesheet/types.ts';
 
 const { answer, day, line, span, workout } = schema;
 
@@ -58,7 +58,7 @@ export const Evidence = z.object({
 });
 export type Evidence = z.infer<typeof Evidence>;
 
-/** Take in a day. Answers, sent lines and lines changed by hand are kept. Returns what became of meals it didn't take in. */
+/** Take in a day. Answers and lines changed by hand are kept, and nothing is sent. Returns what became of meals it didn't take in. */
 export function publishDay(db: Db, workDate: string, evidence: Evidence, timezone: string): MealsAnswer {
   for (const s of evidence.spans) {
     if (workDateOf(s.start.getTime(), timezone) !== workDate) {
@@ -80,7 +80,7 @@ export function publishDay(db: Db, workDate: string, evidence: Evidence, timezon
     const mealsAnswer = receiveMeals(tx as unknown as Db, workDate, evidence.meals, timezone);
     receiveNotes(tx as unknown as Db, workDate, evidence.notes, timezone);
     markSorted(tx as unknown as Db, workDate, evidence.sorted, Date.now());
-    const untouched = and(eq(line.workDate, workDate), isNull(line.sentAt), eq(line.edited, false));
+    const untouched = and(eq(line.workDate, workDate), eq(line.edited, false));
     const wanted = new Map(evidence.lines.map(l => [l.job, l]));
     for (const old of tx.select().from(line).where(untouched).all()) {
       const next = wanted.get(old.job);
@@ -106,6 +106,9 @@ export interface LineView {
   /** How much of that came from answers. */
   answered: number;
   note: string;
+  /** It was sent. LibreHours may have it as it was before a change here. */
+  added: boolean;
+  /** It was sent as it is now. */
   sent: boolean;
   problem: string | null;
 }
@@ -151,18 +154,21 @@ export function readDay(db: Db, workDate: string, now = Date.now()): DayView | n
     .map((l): LineView => {
       const mine = answers.filter(a => a.job === l.job);
       const answered = mine.reduce((sum, a) => sum + a.hours, 0);
-      const notes = [l.note, ...mine.map(a => a.note)].filter(Boolean);
+      const hours = l.hours + answered;
+      const note = [l.note, ...mine.map(a => a.note)].filter(Boolean).join('; ');
+      const added = l.sentAt !== null;
       return {
         id: l.id,
         job: l.job,
-        hours: l.hours + answered,
+        hours,
         answered,
-        note: notes.join('; '),
-        sent: l.sentAt !== null,
+        note,
+        added,
+        sent: added && l.sentHours === hours && l.sentNote === note,
         problem: l.problem,
       };
     })
-    .filter(l => l.hours > 0 || l.sent);
+    .filter(l => l.hours > 0 || l.added);
   return {
     workDate,
     previous:
@@ -228,21 +234,12 @@ export function unsentDays(db: Db, before: string): string[] {
     .selectDistinct({ d: line.workDate })
     .from(line)
     .innerJoin(day, eq(day.workDate, line.workDate))
-    .where(and(lt(line.workDate, before), isNull(line.sentAt), isNull(day.coveredTo)))
+    .where(and(lt(line.workDate, before), isNull(day.coveredTo)))
     .orderBy(asc(line.workDate))
     .all();
-  // A line can be down to no hours, with nothing left to send.
-  return days.map(({ d }) => d).filter(d => readDay(db, d)?.lines.some(l => !l.sent));
+  // A line can be down to no hours, with nothing left to send. A change LibreHours won't take has to be made there.
+  return days.map(({ d }) => d).filter(d => readDay(db, d)?.lines.some(l => !l.sent && !(l.added && l.problem)));
 }
-
-const sentAlready = () => new Refused('That job is already in LibreHours for this day. Change it there.');
-export const isSent = (db: Db, workDate: string, job: string | null) =>
-  job !== null &&
-  !!db
-    .select()
-    .from(line)
-    .where(and(eq(line.workDate, workDate), eq(line.job, job)))
-    .get()?.sentAt;
 
 export const AnswerForm = z.object({
   start: z.coerce.number().int(),
@@ -258,12 +255,7 @@ export function answerGap(db: Db, workDate: string, form: z.infer<typeof AnswerF
   if (form.end <= form.start) throw new Refused('That gap ends before it starts.');
   const job = form.job || null;
   if (job && form.hours === 0) throw new Refused('Give it some time, or mark it as not work.');
-  const at = and(eq(answer.workDate, workDate), eq(answer.startAt, new Date(form.start)));
   db.transaction(tx => {
-    const old = tx.select().from(answer).where(at).get();
-    if (isSent(tx as unknown as Db, workDate, job) || isSent(tx as unknown as Db, workDate, old?.job ?? null)) {
-      throw sentAlready();
-    }
     const set = { endAt: new Date(form.end), job, hours: job ? form.hours : 0, note: form.note };
     tx.insert(answer)
       .values({ id: crypto.randomUUID(), workDate, startAt: new Date(form.start), ...set })
@@ -279,11 +271,9 @@ export function answerGap(db: Db, workDate: string, form: z.infer<typeof AnswerF
 }
 
 export function clearAnswer(db: Db, workDate: string, start: number): void {
-  const at = and(eq(answer.workDate, workDate), eq(answer.startAt, new Date(start)));
-  const old = db.select().from(answer).where(at).get();
-  if (!old) return;
-  if (isSent(db, workDate, old.job)) throw sentAlready();
-  db.delete(answer).where(at).run();
+  db.delete(answer)
+    .where(and(eq(answer.workDate, workDate), eq(answer.startAt, new Date(start))))
+    .run();
 }
 
 export const LineForm = z.object({
@@ -296,7 +286,6 @@ export const LineForm = z.object({
 export function editLine(db: Db, workDate: string, form: z.infer<typeof LineForm>): void {
   const view = readDay(db, workDate)?.lines.find(l => l.id === form.id);
   if (!view) throw new Refused('That line is gone. Reload the day.');
-  if (view.sent) throw sentAlready();
   if (form.hours < view.answered) {
     throw new Refused(`You answered ${view.answered} h of gaps with this job. Change those answers to go lower.`);
   }
@@ -315,29 +304,51 @@ export function editLine(db: Db, workDate: string, form: z.infer<typeof LineForm
   });
 }
 
-/** Send every unsent line. Returns how many are in and how many were left out. */
-export async function sendDay(db: Db, timesheet: Timesheet, workDate: string): Promise<{ sent: number; left: number }> {
+/** One line of a send: what LibreHours was to have, and why it doesn't, if it doesn't. */
+export interface SentLine {
+  job: string;
+  hours: number;
+  note: string;
+  /** The hours sent before. Null: it's new. */
+  was: number | null;
+  problem: string | null;
+}
+
+/** Send every line that isn't in LibreHours yet, and every change since one was sent. */
+export async function sendDay(db: Db, timesheet: Timesheet, workDate: string): Promise<SentLine[]> {
   const lines = readDay(db, workDate)?.lines.filter(l => !l.sent) ?? [];
-  if (lines.length === 0) throw new Refused('Nothing here is waiting to be sent.');
-  const ids = new Map(
+  if (lines.length === 0) return [];
+  const rows = new Map(
     db
       .select()
       .from(line)
       .where(eq(line.workDate, workDate))
       .all()
-      .map(l => [l.id, l.opId]),
+      .map(l => [l.id, l]),
   );
-  const results = await timesheet.send(
-    workDate,
-    lines.map(l => ({ id: l.id, opId: ids.get(l.id)!, job: l.job, hours: l.hours, note: l.note })),
-  );
+  const out = lines.map(({ id, job, hours, note }) => {
+    const { opId, sentAt, sentHours, sentNote } = rows.get(id)!;
+    return { id, opId, job, hours, note, sent: sentAt && { hours: sentHours!, note: sentNote! } };
+  });
+  const results = await timesheet.send(workDate, out);
   const now = new Date();
-  for (const r of results) {
+  return out.map(({ id, job, hours, note, sent }) => {
+    const { problem } = results.find(r => r.id === id)!;
     db.update(line)
-      .set(r.problem ? { problem: r.problem } : { problem: null, sentAt: now })
-      .where(eq(line.id, r.id))
+      .set(problem ? { problem } : { problem: null, sentAt: now, sentHours: hours, sentNote: note })
+      .where(eq(line.id, id))
       .run();
+    return { job, hours, note, was: sent && sent.hours, problem };
+  });
+}
+
+/** Once a day has been sent, changes made here follow by themselves. One that can't go now keeps its Send button. */
+export async function sendChanges(db: Db, timesheet: Timesheet, workDate: string): Promise<void> {
+  if (!readDay(db, workDate)?.lines.some(l => l.added)) return;
+  try {
+    await sendDay(db, timesheet, workDate);
+  } catch (error) {
+    if (!(error instanceof TimesheetError)) throw error;
+    console.error(`Changes to ${workDate} weren't sent:`, error);
   }
-  const sent = results.filter(r => !r.problem).length;
-  return { sent, left: results.length - sent };
 }
