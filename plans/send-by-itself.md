@@ -20,5 +20,5 @@
 
 - [x] Sending, corrections, tests, and README
 - [x] Copy review
-- [ ] Push and deploy
-- [ ] The sender uses it for a real day
+- [x] Push and deploy, live 2026-12-31
+- [x] The sender uses it for real days: new drafts, and days that were already in LibreHours with the same ids
